@@ -16,7 +16,10 @@ import type { GameState, PlayerState } from './types'
 // Angles. Degrees, facing right, counter-clockwise: 0 = straight forward, 90 = straight up.
 // y grows downward, so vy = -kb*sin(angle). Facing left mirrors the angle (vx negated).
 
-export const RESPAWN_FRAMES = 60 // frames a KO'd player waits off-play before reappearing
+// KO frame included, a KO'd player is parked for RESPAWN_FRAMES frames: checkKOs sets respawn to 60
+// and tickTimers already counts the KO frame, so the player is skipped for the next 59 frames and
+// acts again on the 60th frame after the KO.
+export const RESPAWN_FRAMES = 60
 export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
 
 // Launch speed (fixed-point px/frame) for a target at `percent` (before this hit's damage).
@@ -118,9 +121,9 @@ function outsideBlast(p: PlayerState, stage: Stage): boolean {
 
 // KOs players whose feet are outside the blast zone, then decides the match.
 // A KO'd player with stocks left is parked at its own spawn point
-// (stage.spawns[id % stage.spawns.length]) with zero velocity and waits RESPAWN_FRAMES (counted
-// down by tickTimers; step must not move a player while respawn > 0), then gets RESPAWN_INVULN
-// frames of invulnerability. With no stocks left
+// (stage.spawns[id % stage.spawns.length]) with zero velocity, facing the centre, for RESPAWN_FRAMES
+// frames counting the KO frame (see RESPAWN_FRAMES; step must not move a player while respawn > 0),
+// then is invulnerable on its first RESPAWN_INVULN frames back. With no stocks left
 // the status becomes 'dead'. Players waiting to respawn still count as alive.
 export function checkKOs(state: GameState, stage: Stage): void {
   for (const p of state.players) {

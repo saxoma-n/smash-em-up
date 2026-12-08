@@ -39,6 +39,8 @@ addEventListener('keydown', e => {
 })
 addEventListener('keyup', e => keys.delete(e.code))
 addEventListener('blur', () => keys.clear())
+// A hidden tab misses keyup events too, so drop held keys rather than leave them stuck.
+document.addEventListener('visibilitychange', () => { if (document.hidden) keys.clear() })
 
 // Re-read every tick: pads connect and disconnect at any time.
 function readInputs(): FrameInput[] {

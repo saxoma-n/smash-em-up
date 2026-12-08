@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { drawGame } from '../src/render/draw'
+import { computeCamera, drawGame } from '../src/render/draw'
 import { drawHud } from '../src/render/hud'
 import { MAIN_STAGE } from '../src/sim/stage'
 import { cloneState, createGame, checksum } from '../src/sim/state'
@@ -12,7 +12,7 @@ function fakeCtx(width = 1280, height = 720) {
   const target: Record<string, unknown> = { canvas: { width, height } }
   const ctx = new Proxy(target, {
     get: (t, k: string) => (k in t ? t[k] : (...a: unknown[]) => { calls.push(`${k}(${a.join(',')})`) }),
-    set: (t, k: string, v) => { t[k] = v; return true },
+    set: (t, k: string, v) => { t[k] = v; if (k === 'font') calls.push(`font=${v}`); return true },
   }) as unknown as CanvasRenderingContext2D
   return { ctx, calls }
 }
@@ -50,4 +50,14 @@ test('HUD banner: winner, draw', () => {
   const { ctx, calls } = fakeCtx()
   drawHud(ctx, base)
   expect(calls.some(c => c.includes('wins') || c.includes('Draw'))).toBe(false)
+})
+
+test('world-space labels are sized in screen pixels (font divided by the camera scale)', () => {
+  const s = createGame(['bruiser', 'bruiser'], 3, 1)
+  const { ctx, calls } = fakeCtx(1280, 720)
+  const scale = computeCamera(MAIN_STAGE, 1280, 720).scale
+  expect(scale).toBeLessThan(1) // so an unscaled 16px label would render smaller than 16px
+  drawGame(ctx, s, MAIN_STAGE, true)
+  expect(calls).toContain(`font=bold ${16 / scale}px sans-serif`)
+  expect(calls).toContain(`font=${11 / scale}px monospace`)
 })

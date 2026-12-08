@@ -5,7 +5,7 @@ import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 
 // Shield, dodge and ledge grab.
 //
-// Step order (Task 7): defense -> move select/advance -> movement -> resolveHits -> checkKOs ->
+// Step order (Task 7): defense -> move advance/select -> movement -> resolveHits -> checkKOs ->
 // tickTimers, players in index order. applyDefense relies on it in two places:
 // - Invulnerability is set here and read by resolveHits before tickTimers counts it down, so a
 //   dodge is invulnerable on exactly dodgeInvuln frames and a hanging player on LEDGE_INVULN frames.

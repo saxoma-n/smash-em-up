@@ -55,7 +55,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, s: GameState, stage: Sta
     }
   }
 
-  for (const p of s.players) if (p.status !== 'dead') drawPlayer(ctx, p, debug)
+  for (const p of s.players) if (p.status !== 'dead') drawPlayer(ctx, p, debug, cam.scale)
   if (debug) for (const p of s.players) if (p.status !== 'dead' && p.respawn === 0) drawBoxes(ctx, p, cam.scale)
   ctx.restore()
 
@@ -68,7 +68,8 @@ export function drawGame(ctx: CanvasRenderingContext2D, s: GameState, stage: Sta
   }
 }
 
-function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolean): void {
+// Labels are drawn in world space, so font sizes are divided by scale to stay readable on screen.
+function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolean, scale: number): void {
   const def = CHARACTERS[p.charId]
   const w = toPx(def.stats.width)
   const h = toPx(def.stats.height)
@@ -98,11 +99,11 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolea
   }
   ctx.globalAlpha = 1
   ctx.textAlign = 'center'
-  ctx.font = 'bold 16px sans-serif'
+  ctx.font = `bold ${16 / scale}px sans-serif`
   ctx.fillStyle = PLAYER_COLORS[p.id % PLAYER_COLORS.length]
   ctx.fillText(`P${p.id + 1} ${def.name}`, x, y - h - 10)
   if (debug) {
-    ctx.font = '11px monospace'
+    ctx.font = `${11 / scale}px monospace`
     ctx.fillStyle = '#ccc'
     ctx.fillText(p.moveId ? `${p.status}:${p.moveId}` : p.status, x, y + 14)
   }
