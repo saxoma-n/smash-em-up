@@ -1,0 +1,123 @@
+import type { CharacterDef } from '../characters/types'
+import type { Stage } from './stage'
+import { BTN, type FrameInput, type PlayerState, type Status } from './types'
+
+const STICK_DEADZONE = 24 // |sx| below this is neutral
+const STICK_DOWN = 64 // sy at or above this counts as DOWN (y grows downward, so +sy = down)
+
+// Movement statuses this module owns; anything else (attack, hitstun, ...) is left alone.
+const MOVE_STATUSES: readonly Status[] = ['idle', 'run', 'jump', 'fall']
+
+// -1, 0 or 1. Digital LEFT/RIGHT win over the stick; both held is neutral.
+function horizontal(input: FrameInput): number {
+  const l = (input.buttons & BTN.LEFT) !== 0
+  const r = (input.buttons & BTN.RIGHT) !== 0
+  if (l || r) return l === r ? 0 : r ? 1 : -1
+  if (input.sx >= STICK_DEADZONE) return 1
+  if (input.sx <= -STICK_DEADZONE) return -1
+  return 0
+}
+
+function isDown(input: FrameInput): boolean {
+  return (input.buttons & BTN.DOWN) !== 0 || input.sy >= STICK_DOWN
+}
+
+// Moves v toward target by at most step, never overshooting.
+function approach(v: number, target: number, step: number): number {
+  if (v < target) return Math.min(v + step, target)
+  if (v > target) return Math.max(v - step, target)
+  return v
+}
+
+function setStatus(p: PlayerState, s: Status): void {
+  if (!MOVE_STATUSES.includes(p.status) || p.status === s) return
+  p.status = s
+  p.statusFrame = 0
+}
+
+function platformById(stage: Stage, id: number) {
+  return stage.platforms.find(pl => pl.id === id)
+}
+
+function leaveGround(p: PlayerState, maxJumps: number): void {
+  p.grounded = false
+  p.onPlatform = -1
+  // Leaving the ground without jumping forfeits the ground jump, keeps the air jumps.
+  p.jumpsLeft = Math.min(p.jumpsLeft, maxJumps - 1)
+}
+
+// Advances one frame of movement for a player. Mutates p (step calls this on a cloned state).
+// Order: horizontal control, jump/drop, gravity, integrate, ground/landing resolution.
+export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef, stage: Stage): void {
+  const st = def.stats
+  const canAct = p.hitstun <= 0
+  const dir = canAct ? horizontal(input) : 0
+
+  // Horizontal.
+  if (p.grounded) {
+    if (dir !== 0) {
+      p.vx = approach(p.vx, dir * st.runSpeed, st.groundAccel)
+      p.facing = dir as 1 | -1
+    } else {
+      p.vx = approach(p.vx, 0, st.friction)
+    }
+  } else if (canAct) {
+    p.vx = approach(p.vx, dir * st.airSpeed, st.airAccel)
+  }
+
+  // Jump (rising edge only) and drop-through (DOWN rising edge on a soft platform).
+  const jumpPressed = (input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0
+  const downPressed = isDown(input) && !isDown(prev)
+  if (canAct && jumpPressed && p.jumpsLeft > 0) {
+    p.vy = -(p.grounded ? st.jumpVel : st.doubleJumpVel)
+    p.jumpsLeft--
+    p.grounded = false
+    p.onPlatform = -1
+  } else if (canAct && downPressed && p.grounded && platformById(stage, p.onPlatform)?.solid === false) {
+    leaveGround(p, st.maxJumps)
+    p.y += 1 // start just below the top so the landing check does not catch it again
+  }
+
+  // Gravity.
+  if (!p.grounded) p.vy = Math.min(p.vy + st.gravity, st.fallSpeed)
+
+  // Integrate.
+  const prevY = p.y
+  p.x += p.vx
+  p.y += p.vy
+
+  // Ground: stay glued to the platform, or walk off its edge.
+  if (p.grounded) {
+    const plat = platformById(stage, p.onPlatform)
+    if (!plat || p.x < plat.x1 || p.x > plat.x2) {
+      leaveGround(p, st.maxJumps)
+    } else {
+      p.y = plat.y
+      p.vy = 0
+    }
+  }
+
+  // Landing: only while not rising, and only when the feet crossed the top this frame.
+  // Solid and soft tops behave the same here; they differ only in drop-through.
+  // If several tops were crossed, the highest wins; ties break on the lower platform index.
+  if (!p.grounded && p.vy >= 0) {
+    let land = -1
+    for (let i = 0; i < stage.platforms.length; i++) {
+      const pl = stage.platforms[i]
+      if (p.x < pl.x1 || p.x > pl.x2) continue
+      if (prevY > pl.y || p.y < pl.y) continue
+      if (land === -1 || pl.y < stage.platforms[land].y) land = i
+    }
+    if (land !== -1) {
+      const pl = stage.platforms[land]
+      p.y = pl.y
+      p.vy = 0
+      p.grounded = true
+      p.onPlatform = pl.id
+      p.jumpsLeft = st.maxJumps
+    }
+  }
+
+  if (p.grounded) setStatus(p, p.vx === 0 ? 'idle' : 'run')
+  else setStatus(p, p.vy < 0 ? 'jump' : 'fall')
+}
