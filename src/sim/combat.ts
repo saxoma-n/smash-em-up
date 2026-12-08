@@ -104,6 +104,7 @@ export function tickTimers(p: PlayerState): void {
     }
   }
   if (p.invuln > 0) p.invuln--
+  if (p.ledgeCooldown > 0) p.ledgeCooldown--
   if (p.respawn > 0) {
     p.respawn--
     if (p.respawn === 0) p.invuln = RESPAWN_INVULN

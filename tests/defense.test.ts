@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import { resolveHits, tickTimers } from '../src/sim/combat'
-import { applyDefense, ledges, SHIELD_BREAK_STUN, SHIELD_DRAIN, SHIELD_REGEN } from '../src/sim/defense'
+import { applyDefense, LEDGE_INVULN, LEDGE_MAX_HANG, LEDGE_REGRAB_COOLDOWN, ledges, SHIELD_BREAK_STUN, SHIELD_DRAIN, SHIELD_REGEN } from '../src/sim/defense'
 import { FP, toFixed } from '../src/sim/fixed'
 import { advanceMove, startMove } from '../src/sim/moves'
 import { applyMovement } from '../src/sim/physics'
@@ -150,8 +150,8 @@ test('ledge grab snaps position and grants invuln; jump leaves ledge', () => {
   expect(p.grounded).toBe(false); expect(p.onPlatform).toBe(-1)
   expect(p.facing).toBe(1); expect(p.jumpsLeft).toBe(st.maxJumps)
   expect(p.invuln).toBeGreaterThan(0)
-  // Hanging: physics leaves the player in place (no gravity), and stays invulnerable every frame.
-  for (let k = 0; k < 30; k++) {
+  // Hanging: physics leaves the player in place (no gravity), invulnerable for the first LEDGE_INVULN frames.
+  for (let k = 1; k < LEDGE_INVULN; k++) {
     defend(g, 0, NEUTRAL)
     applyMovement(p, NEUTRAL, NEUTRAL, def, MAIN_STAGE)
     expect(p.invuln).toBeGreaterThan(0)
@@ -258,4 +258,54 @@ test('two same-frame hits on a shield: total cost, a break does not let the seco
     expect(t.shield).toBe(0); expect(t.status).toBe('hitstun'); expect(t.hitstun).toBe(SHIELD_BREAK_STUN)
     expect(t.percent).toBe(0); expect(t.vx).toBe(0); expect(t.vy).toBe(0); expect(t.grounded).toBe(true)
   }
+})
+
+test('ledge hang: invulnerable for the first LEDGE_INVULN hang frames only, then an aerial can hit the hanger', () => {
+  expect(LEDGE_INVULN).toBe(30)
+  const g = duel(); const p = nearLeftLedge(g, 0)
+  defend(g, 0, inp(BTN.RIGHT))
+  expect(p.status).toBe('ledge')
+  let invulnFrames = p.invuln > 0 ? 1 : 0 // hits resolve before tickTimers in a frame
+  tickTimers(p)
+  for (let k = 1; k < 100; k++) {
+    defend(g, 0, NEUTRAL)
+    if (p.invuln > 0) invulnFrames++
+    tickTimers(p)
+  }
+  expect(invulnFrames).toBe(LEDGE_INVULN)
+  expect(p.status).toBe('ledge')
+  // An airborne attacker just off-stage next to the hanger: its nair reaches the hanging body.
+  const a = g.players[1]
+  Object.assign(a, { x: hangLeft.x - f(30), y: hangLeft.y, grounded: false, onPlatform: -1, status: 'fall', facing: 1 })
+  startMove(a, 'nair', NEUTRAL)
+  for (let k = 0; k < def.moves.nair.startup; k++) advanceMove(a, def)
+  resolveHits(g, CHARACTERS)
+  expect(p.status).toBe('hitstun'); expect(p.percent).toBeGreaterThan(0)
+})
+
+test('ledge hang is forced to release after LEDGE_MAX_HANG frames; no regrab until the cooldown ends', () => {
+  expect(LEDGE_MAX_HANG).toBe(300); expect(LEDGE_REGRAB_COOLDOWN).toBe(60)
+  const R = inp(BTN.RIGHT)
+  const g = duel(); const p = nearLeftLedge(g, 0)
+  expect(p.ledgeCooldown).toBe(0)
+  defend(g, 0, R)
+  let hang = 1 // the grab frame
+  while (p.status === 'ledge' && hang < 1000) { tickTimers(p); defend(g, 0, R); if (p.status === 'ledge') hang++ }
+  expect(hang).toBe(LEDGE_MAX_HANG)
+  expect(p.status).toBe('fall'); expect(p.ledgeCooldown).toBe(LEDGE_REGRAB_COOLDOWN)
+  tickTimers(p)
+  // Put back in grab range every frame, holding toward the stage: blocked for the rest of the cooldown.
+  let blocked = 0
+  for (;;) {
+    nearLeftLedge(g, 0); defend(g, 0, R)
+    if (p.status === 'ledge' || blocked > 1000) break
+    blocked++; tickTimers(p)
+  }
+  expect(blocked).toBe(LEDGE_REGRAB_COOLDOWN - 1) // + the release frame itself = 60 frames without a grab
+  expect(p.status).toBe('ledge')
+  // A voluntary release (DOWN) starts the cooldown too.
+  defend(g, 0, inp(BTN.DOWN), NEUTRAL)
+  expect(p.status).toBe('fall'); expect(p.ledgeCooldown).toBe(LEDGE_REGRAB_COOLDOWN)
+  tickTimers(p); nearLeftLedge(g, 0); defend(g, 0, R)
+  expect(p.status).toBe('fall')
 })

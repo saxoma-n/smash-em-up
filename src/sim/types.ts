@@ -31,6 +31,7 @@ export interface PlayerState {
   invuln: number
   respawn: number
   hitIds: number[] // ids of players already hit by the current move use
+  ledgeCooldown: number // frames left before this player may grab a ledge again
 }
 
 export interface GameState {

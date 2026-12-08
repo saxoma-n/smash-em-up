@@ -8,7 +8,7 @@ import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 // Step order (Task 7): defense -> move select/advance -> movement -> resolveHits -> checkKOs ->
 // tickTimers, players in index order. applyDefense relies on it in two places:
 // - Invulnerability is set here and read by resolveHits before tickTimers counts it down, so a
-//   dodge is invulnerable on exactly dodgeInvuln frames and a hanging player on every frame.
+//   dodge is invulnerable on exactly dodgeInvuln frames and a hanging player on LEDGE_INVULN frames.
 // - Leaving a ledge with JUMP only releases the ledge (jumps refilled); the jump itself is the
 //   ordinary air jump physics.ts performs on the same JUMP press later in the frame. UP has no
 //   meaning to physics, so for UP the same jump is applied here.
@@ -19,6 +19,10 @@ import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 export const SHIELD_DRAIN = 40 // shield lost per frame while held (~0.16 HP/frame)
 export const SHIELD_REGEN = 20 // shield regained per frame while not shielding (~0.08 HP/frame)
 export const SHIELD_BREAK_STUN = 60 // frames stunned when the shield breaks
+// Ledge hang limits. While status === 'ledge', statusFrame counts hang frames (0 on the grab frame).
+export const LEDGE_INVULN = 30 // hang frames 0..29 are invulnerable; after that the hanger can be hit
+export const LEDGE_MAX_HANG = 300 // on hang frame 300 the player is forced to let go
+export const LEDGE_REGRAB_COOLDOWN = 60 // set on any release; no grab while > 0 (tickTimers counts down)
 
 // Statuses from which shield and dodge may start (with hitstun 0, on the ground).
 const CAN_DEFEND: readonly Status[] = ['idle', 'run', 'shield']
@@ -84,6 +88,7 @@ function release(p: PlayerState, def: CharacterDef): void {
   p.vx = 0
   p.vy = 0
   p.jumpsLeft = def.stats.maxJumps
+  p.ledgeCooldown = LEDGE_REGRAB_COOLDOWN
 }
 
 // Handles shield, dodge and ledge for one player for one frame. Mutates p.
@@ -103,10 +108,10 @@ export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput
       p.vy = -st.doubleJumpVel
       p.jumpsLeft--
       setStatus(p, 'jump')
-    } else if (isDown(input)) {
+    } else if (isDown(input) || ++p.statusFrame >= LEDGE_MAX_HANG) {
       release(p, def)
-    } else {
-      p.invuln = Math.max(p.invuln, 1) // invulnerable while hanging
+    } else if (p.statusFrame < LEDGE_INVULN) {
+      p.invuln = Math.max(p.invuln, 1) // invulnerable early in the hang
     }
   } else if (p.status === 'dodge') {
     p.statusFrame++
@@ -130,8 +135,8 @@ export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput
 
   // Ledge grab: falling (not in hitstun), stick toward the stage and not down, within ledgeRange
   // of the hanging position on both axes, feet below the platform top, ledge free. Not on the
-  // frame the player let go, so releasing while holding toward the stage does not regrab.
-  if (!wasHanging && p.status === 'fall' && !p.grounded && p.vy >= 0 && p.hitstun <= 0 && !isDown(input)) {
+  // frame the player let go, nor until ledgeCooldown runs out, so a release cannot instantly regrab.
+  if (!wasHanging && p.ledgeCooldown <= 0 && p.status === 'fall' && !p.grounded && p.vy >= 0 && p.hitstun <= 0 && !isDown(input)) {
     const ls = ledges(stage)
     for (let i = 0; i < ls.length; i++) {
       const l = ls[i]

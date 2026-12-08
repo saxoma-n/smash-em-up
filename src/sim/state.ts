@@ -14,7 +14,7 @@ export function createGame(charIds: string[], stocks: number, seed: number): Gam
       id: i, charId, x: sp.x, y: sp.y, vx: 0, vy: 0,
       facing: sp.x < 0 ? 1 : -1, grounded: false, onPlatform: -1, jumpsLeft: 0,
       status: 'fall', statusFrame: 0, moveId: null,
-      percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [],
+      percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [], ledgeCooldown: 0,
     }
   })
   return { frame: 0, rng: createRng(seed), players, winner: null, over: false }
@@ -51,6 +51,7 @@ const PLAYER_MIXERS: { [K in keyof PlayerState]-?: (v: PlayerState[K], mix: Mix,
   invuln: (v, mix) => mix(v),
   respawn: (v, mix) => mix(v),
   hitIds: (v, mix) => { mix(v.length); for (const id of v) mix(id) },
+  ledgeCooldown: (v, mix) => mix(v),
 }
 const PLAYER_KEYS = Object.keys(PLAYER_MIXERS) as (keyof PlayerState)[]
 
