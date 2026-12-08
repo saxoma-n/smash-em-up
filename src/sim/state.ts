@@ -1,7 +1,7 @@
 import { CHARACTERS } from '../characters'
 import { createRng } from './rng'
 import { MAIN_STAGE } from './stage'
-import type { GameState, PlayerState } from './types'
+import type { GameState, PlayerState, Projectile } from './types'
 
 export function createGame(charIds: string[], stocks: number, seed: number): GameState {
   if (charIds.length < 2 || charIds.length > 4) throw new Error(`createGame needs 2 to 4 players, got ${charIds.length}`)
@@ -17,7 +17,7 @@ export function createGame(charIds: string[], stocks: number, seed: number): Gam
       percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [], ledgeCooldown: 0,
     }
   })
-  return { frame: 0, rng: createRng(seed), players, winner: null, over: false }
+  return { frame: 0, rng: createRng(seed), players, winner: null, over: false, projectiles: [] }
 }
 
 // State is plain data, so a JSON round trip is a correct deep copy.
@@ -55,6 +55,35 @@ const PLAYER_MIXERS: { [K in keyof PlayerState]-?: (v: PlayerState[K], mix: Mix,
 }
 const PLAYER_KEYS = Object.keys(PLAYER_MIXERS) as (keyof PlayerState)[]
 
+const PROJECTILE_MIXERS: { [K in keyof Projectile]-?: (v: Projectile[K], mix: Mix) => void } = {
+  owner: (v, mix) => mix(v),
+  kind: (v, mix) => mix(v),
+  x: (v, mix) => mix(v),
+  y: (v, mix) => mix(v),
+  vx: (v, mix) => mix(v),
+  vy: (v, mix) => mix(v),
+  facing: (v, mix) => mix(v),
+  life: (v, mix) => mix(v),
+}
+const PROJECTILE_KEYS = Object.keys(PROJECTILE_MIXERS) as (keyof Projectile)[]
+
+// Same guard for GameState: a new top-level field without a mixer is a compile error.
+const GAME_MIXERS: { [K in keyof GameState]-?: (v: GameState[K], mix: Mix, mixStr: MixStr) => void } = {
+  frame: (v, mix) => mix(v),
+  rng: (v, mix) => mix(v.s),
+  winner: (v, mix) => mix(v === null ? -2 : v),
+  over: (v, mix) => mix(v ? 1 : 0),
+  players: (v, mix, mixStr) => {
+    mix(v.length)
+    for (const p of v) for (const k of PLAYER_KEYS) (PLAYER_MIXERS[k] as (v: unknown, mix: Mix, mixStr: MixStr) => void)(p[k], mix, mixStr)
+  },
+  projectiles: (v, mix) => {
+    mix(v.length)
+    for (const pr of v) for (const k of PROJECTILE_KEYS) PROJECTILE_MIXERS[k](pr[k] as never, mix)
+  },
+}
+const GAME_KEYS = Object.keys(GAME_MIXERS) as (keyof GameState)[]
+
 // FNV-1a style 32-bit hash over every sim field in a fixed order.
 export function checksum(s: GameState): number {
   let h = 0x811c9dc5
@@ -67,13 +96,6 @@ export function checksum(s: GameState): number {
     mix(v.length)
     for (let i = 0; i < v.length; i++) mix(v.charCodeAt(i))
   }
-  mix(s.frame)
-  mix(s.rng.s)
-  mix(s.winner === null ? -2 : s.winner)
-  mix(s.over ? 1 : 0)
-  mix(s.players.length)
-  for (const p of s.players) {
-    for (const k of PLAYER_KEYS) (PLAYER_MIXERS[k] as (v: unknown, mix: Mix, mixStr: MixStr) => void)(p[k], mix, mixStr)
-  }
+  for (const k of GAME_KEYS) (GAME_MIXERS[k] as (v: unknown, mix: Mix, mixStr: MixStr) => void)(s[k], mix, mixStr)
   return h >>> 0
 }

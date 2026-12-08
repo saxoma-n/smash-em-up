@@ -34,10 +34,24 @@ export interface PlayerState {
   ledgeCooldown: number // frames left before this player may grab a ledge again
 }
 
+// A projectile in flight. x/y is the box centre (fixed-point); kind indexes the owner's
+// CharacterDef.projectiles, which holds its size, gravity and hit stats.
+export interface Projectile {
+  owner: number // player id
+  kind: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facing: 1 | -1 // launch direction of its hits
+  life: number // frames left; removed at 0
+}
+
 export interface GameState {
   frame: number
   rng: Rng
   players: PlayerState[]
   winner: number | null // -1 = draw
   over: boolean
+  projectiles: Projectile[] // in spawn order
 }

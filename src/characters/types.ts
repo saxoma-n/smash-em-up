@@ -40,6 +40,21 @@ export interface HitboxDef {
   group: number // multi-hit: a move hits each target at most once per group per move use (0 = single-hit)
 }
 
+// Hit stats shared by hitboxes and projectiles (what knockback and hitstun read).
+export type HitStats = Pick<HitboxDef, 'damage' | 'baseKb' | 'kbGrowth' | 'angle' | 'hitstun'>
+
+// One projectile type. Sizes, speeds and gravity are fixed-point; vx is facing right (mirrored by
+// facing at spawn); gravity is added to vy each frame; life is in frames.
+export interface ProjectileDef extends HitStats {
+  move: string // move id credited for its hits
+  w: number
+  h: number
+  vx: number
+  vy: number
+  gravity: number
+  life: number
+}
+
 // Frame data for one move. Total length is startup + active + endlag frames.
 export interface MoveDef {
   startup: number // frames before the first active frame
@@ -48,6 +63,8 @@ export interface MoveDef {
   hitboxes: HitboxDef[]
   landingLag?: number // aerials: lag frames when landing mid-move
   movable?: boolean // aerials: air drift still allowed while the move runs
+  // Fires projectiles[kind] on statusFrame === frame from the body centre + (x, y) (facing right).
+  spawn?: { frame: number; kind: number; x: number; y: number }
 }
 
 export interface CharacterDef {
@@ -56,4 +73,5 @@ export interface CharacterDef {
   color: string
   stats: CharStats
   moves: Record<string, MoveDef>
+  projectiles?: ProjectileDef[]
 }
