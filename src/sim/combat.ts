@@ -110,9 +110,10 @@ function outsideBlast(p: PlayerState, stage: Stage): boolean {
 }
 
 // KOs players whose feet are outside the blast zone, then decides the match.
-// A KO'd player with stocks left is parked at its own spawn point (stage.spawns[id]) with zero
-// velocity and waits RESPAWN_FRAMES (counted down by tickTimers; step must not move a player
-// while respawn > 0), then gets RESPAWN_INVULN frames of invulnerability. With no stocks left
+// A KO'd player with stocks left is parked at its own spawn point
+// (stage.spawns[id % stage.spawns.length]) with zero velocity and waits RESPAWN_FRAMES (counted
+// down by tickTimers; step must not move a player while respawn > 0), then gets RESPAWN_INVULN
+// frames of invulnerability. With no stocks left
 // the status becomes 'dead'. Players waiting to respawn still count as alive.
 export function checkKOs(state: GameState, stage: Stage): void {
   for (const p of state.players) {
