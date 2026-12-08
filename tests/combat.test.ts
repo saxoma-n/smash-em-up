@@ -312,3 +312,26 @@ test('combat output is integer and survives a JSON round trip', () => {
   for (const v of [t.vx, t.vy, t.hitstun]) expect(Number.isInteger(v)).toBe(true)
   expect(checksum(cloneState(g))).toBe(checksum(g))
 })
+
+test('launch velocities never produce -0 (JSON round trip stays equal)', () => {
+  // 90 degrees with a left-facing attacker: vx = -1 * fmul(kb, cos 90) = -0 without normalisation.
+  const g = duel(f(26), 0)
+  const [a, t] = g.players
+  a.facing = -1
+  a.status = 'attack'; a.moveId = 'test90'; a.statusFrame = 0
+  const defs = { bruiser: { ...def, moves: { ...def.moves, test90: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 90 })] } } } }
+  resolveHits(g, defs)
+  expect(t.status).toBe('hitstun')
+  expect(Object.is(t.vx, 0)).toBe(true)
+  expect(t.vy).toBeLessThan(0)
+  expect(JSON.parse(JSON.stringify(g))).toEqual(g)
+  // angle 0: vy = -fmul(kb, sin 0) = -0 without normalisation.
+  const g2 = duel()
+  const [a2, t2] = g2.players
+  a2.status = 'attack'; a2.moveId = 'test0'; a2.statusFrame = 0
+  const defs2 = { bruiser: { ...def, moves: { ...def.moves, test0: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 0 })] } } } }
+  resolveHits(g2, defs2)
+  expect(t2.status).toBe('hitstun')
+  expect(Object.is(t2.vy, 0)).toBe(true)
+  expect(JSON.parse(JSON.stringify(g2))).toEqual(g2)
+})

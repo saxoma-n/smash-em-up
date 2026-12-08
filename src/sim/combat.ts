@@ -75,8 +75,8 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       continue
     }
     target.percent += hb.damage
-    target.vx = attacker.facing * fmul(kb, cosFP(hb.angle))
-    target.vy = -fmul(kb, sinFP(hb.angle))
+    target.vx = attacker.facing * fmul(kb, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
+    target.vy = -fmul(kb, sinFP(hb.angle)) + 0
     // Launching must leave the ground, or physics would glue the target back to the platform.
     target.grounded = false
     target.onPlatform = -1
