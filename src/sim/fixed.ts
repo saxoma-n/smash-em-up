@@ -13,9 +13,9 @@ export function toPx(f: number): number {
 // Uses floor of an exact double division rather than `>> 8` so that products
 // above 2^31 do not wrap.
 export function fmul(a: number, b: number): number {
-  return Math.floor((a * b) / FP)
+  return Math.floor((a * b) / FP) + 0 // + 0 normalises -0 to 0 (JSON round trip)
 }
 
 export function fdiv(a: number, b: number): number {
-  return Math.floor((a * FP) / b)
+  return Math.floor((a * FP) / b) + 0
 }
