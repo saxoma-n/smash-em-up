@@ -39,8 +39,11 @@ function botInput(s: GameState, i: number, prev: FrameInput, r: (n: number) => n
   }
   const offStage = !p.grounded && (p.x < main.x1 || p.x > main.x2 || p.y > main.y)
   if (offStage) {
-    // Hold toward the stage; air jump when falling; sometimes UP for the ledge.
-    return inp(dirBtn(toCentre) | (p.vy > 0 && r(3) === 0 ? tap(BTN.JUMP) : 0))
+    // Hold toward the stage; air jump when falling, except when already beside the ledge at grab
+    // height (the solid slab pushes a drifting body flush to its side, i.e. into the hang spot).
+    const edgeX = toCentre > 0 ? main.x1 : main.x2
+    const atLedge = Math.abs(p.x - edgeX) < f(60) && p.y > main.y && p.y < main.y + f(80)
+    return inp(dirBtn(toCentre) | (p.vy > 0 && !atLedge && r(3) === 0 ? tap(BTN.JUMP) : 0))
   }
   let target = -1; let best = 0
   for (const q of s.players) {
@@ -110,7 +113,7 @@ function replay(s0: GameState, log: FrameInput[][], from = 0, to = log.length) {
   return { s, sums }
 }
 
-const SEED = 7
+const SEED = 17 // chosen for a match with several ledge grabs (4), not just one
 const LONG = record(4, 2000, SEED)
 
 test('step does not mutate its input state', () => {
@@ -268,4 +271,20 @@ test('step runs moves: ATTACK starts a jab on the frame it is pressed, and advan
   s = step(s, [inp(BTN.ATTACK), NEUTRAL], [inp(BTN.ATTACK), NEUTRAL])
   expect(s.players[0].statusFrame).toBe(1)
   expect(s.frame).toBe(122)
+})
+
+test('falling beside the solid slab while holding toward it still grabs the ledge', () => {
+  let s = createGame(['bruiser', 'bruiser'], 3, 1)
+  Object.assign(s.players[1], { x: f(200), y: 0, grounded: true, onPlatform: 0, status: 'idle', jumpsLeft: 2 })
+  Object.assign(s.players[0], { x: main.x1 - f(30), y: f(10), vx: 0, vy: 0, grounded: false, onPlatform: -1, status: 'fall', jumpsLeft: 1 })
+  const R = [inp(BTN.RIGHT), NEUTRAL]
+  let grabbed = false
+  for (let k = 0; k < 60 && !grabbed; k++) {
+    s = step(s, R, k === 0 ? neutral(2) : R)
+    const p = s.players[0]
+    if (p.y > main.y && p.y - st.height < main.y + main.depth) expect(p.x + (st.width >> 1)).toBeLessThanOrEqual(main.x1)
+    grabbed = p.status === 'ledge'
+  }
+  expect(grabbed).toBe(true)
+  expect(s.players[0].x).toBe(main.x1 - (st.width >> 1))
 })

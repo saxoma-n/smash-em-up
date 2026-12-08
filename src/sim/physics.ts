@@ -132,6 +132,35 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
     }
   }
 
+  pushOutOfSlabs(p, def, stage)
+
   if (p.grounded) setStatus(p, p.vx === 0 ? 'idle' : 'run')
   else setStatus(p, p.vy < 0 ? 'jump' : 'fall')
+}
+
+// Solid platforms are slabs (top y, bottom y + depth). A body overlapping one is pushed out along
+// the axis of least penetration: down below the slab (vy clamped to >= 0) or out of a side (vx
+// clamped to not point into it). Tops are left to landing, which runs first. Overlap is strict,
+// so standing on the top and hanging flush against a side (the ledge position) are legal.
+function pushOutOfSlabs(p: PlayerState, def: CharacterDef, stage: Stage): void {
+  const hw = def.stats.width >> 1
+  const h = def.stats.height
+  for (const pl of stage.platforms) {
+    if (!pl.solid || pl.depth <= 0) continue
+    const bottom = pl.y + pl.depth
+    if (p.x + hw <= pl.x1 || p.x - hw >= pl.x2 || p.y <= pl.y || p.y - h >= bottom) continue
+    const below = bottom - (p.y - h)
+    const left = p.x + hw - pl.x1
+    const right = pl.x2 - (p.x - hw)
+    if (below <= left && below <= right) {
+      p.y = bottom + h
+      p.vy = Math.max(p.vy, 0)
+    } else if (left <= right) {
+      p.x = pl.x1 - hw
+      p.vx = Math.min(p.vx, 0)
+    } else {
+      p.x = pl.x2 + hw
+      p.vx = Math.max(p.vx, 0)
+    }
+  }
 }

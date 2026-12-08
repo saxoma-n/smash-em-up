@@ -239,3 +239,58 @@ test('sliding off the ground while shielding drops the shield status', () => {
   applyMovement(p, inp(BTN.SHIELD), inp(BTN.SHIELD), def, MAIN_STAGE)
   expect(p.grounded).toBe(false); expect(p.status).toBe('fall'); expect(p.statusFrame).toBe(0)
 })
+
+// The solid main platform is a slab: top at main.y, bottom at main.y + main.depth.
+const main = MAIN_STAGE.platforms[0]
+const halfW = st.width >> 1
+
+test('the solid main platform is a 60 px slab; soft platforms have no depth', () => {
+  expect(main.solid).toBe(true); expect(main.depth).toBe(toFixed(60))
+  for (const pl of MAIN_STAGE.platforms) if (!pl.solid) expect(pl.depth).toBe(0)
+})
+
+test('rising from under the solid slab is stopped at its bottom and never lands on top', () => {
+  const bottom = main.y + main.depth
+  const p = airborne(0, bottom + st.height + toFixed(20)) // body top 20 px below the slab
+  p.vy = -st.jumpVel
+  let hitBottom = false
+  for (let i = 0; i < 120; i++) {
+    run(p, NEUTRAL, 1)
+    expect(p.grounded).toBe(false)
+    expect(p.y - st.height).toBeGreaterThanOrEqual(bottom)
+    if (p.y - st.height === bottom) { hitBottom = true; expect(p.vy).toBeGreaterThanOrEqual(0) }
+  }
+  expect(hitBottom).toBe(true)
+  expect(p.y).toBeGreaterThan(bottom + st.height) // fell away below
+})
+
+test('drifting into the side of the solid slab is stopped flush with the side', () => {
+  for (const side of [-1, 1] as const) {
+    const edge = side < 0 ? main.x1 : main.x2
+    const p = airborne(edge + side * (halfW + toFixed(2)), toFixed(5)) // just beside the slab, feet below its top
+    const toward = side < 0 ? BTN.RIGHT : BTN.LEFT
+    for (let i = 0; i < 10; i++) {
+      run(p, inp(toward), 1)
+      if (side < 0) expect(p.x + halfW).toBeLessThanOrEqual(main.x1)
+      else expect(p.x - halfW).toBeGreaterThanOrEqual(main.x2)
+    }
+    expect(p.y).toBeLessThan(main.y + main.depth) // still beside the slab, not below it
+    expect(p.x).toBe(edge + side * halfW)
+    expect(Math.abs(p.vx)).toBeLessThanOrEqual(st.airAccel)
+  }
+})
+
+test('walking the whole top of the slab stays grounded; fast falls onto the top (also at the corner) land', () => {
+  const p = grounded(0, main.x1 + toFixed(20))
+  for (let i = 0; i < 400 && p.x < main.x2 - toFixed(20); i++) {
+    run(p, inp(BTN.RIGHT), 1)
+    expect(p.grounded).toBe(true); expect(p.y).toBe(main.y)
+  }
+  expect(p.x).toBeGreaterThanOrEqual(main.x2 - toFixed(20))
+  for (const x of [0, main.x1 + toFixed(1), main.x2 - toFixed(1)]) {
+    const q = airborne(x, toFixed(-100))
+    q.vy = st.fallSpeed
+    run(q, NEUTRAL, 30)
+    expect(q.grounded).toBe(true); expect(q.onPlatform).toBe(0); expect(q.y).toBe(main.y); expect(q.x).toBe(x)
+  }
+})

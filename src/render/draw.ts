@@ -46,7 +46,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, s: GameState, stage: Sta
     const y = toPx(p.y)
     if (p.solid) {
       ctx.fillStyle = '#5b6070'
-      ctx.fillRect(x, y, w, 60)
+      ctx.fillRect(x, y, w, toPx(p.depth))
       ctx.fillStyle = '#8a91a8'
       ctx.fillRect(x, y, w, 5)
     } else {

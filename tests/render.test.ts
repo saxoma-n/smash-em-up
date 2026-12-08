@@ -34,6 +34,7 @@ test('renderer draws players, platforms, HUD and debug boxes without touching st
     drawHud(ctx, s)
     expect(calls.filter(c => c.startsWith('fillRect')).length).toBeGreaterThan(8)
     expect(calls.some(c => c.startsWith('fillText(P1'))).toBe(true)
+    expect(calls).toContain('fillRect(-300,0,600,60)') // solid slab drawn with the stage's depth
   }
   expect(checksum(s)).toBe(before)
   expect(JSON.stringify(s)).toBe(snapshot)
