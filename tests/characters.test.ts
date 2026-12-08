@@ -11,3 +11,12 @@ test('validation rejects a character with weight <= 0', () => {
     expect(() => validateCharacters({ bad: { ...b, id: 'bad', stats: { ...b.stats, weight } } })).toThrow(/weight/)
   }
 })
+
+test('validation rejects a hitbox group that is negative or non-integer', () => {
+  const b = CHARACTERS.bruiser
+  for (const group of [-1, 1.5]) {
+    const jab = { ...b.moves.jab, hitboxes: [{ ...b.moves.jab.hitboxes[0], group }] }
+    const bad = { bad: { ...b, id: 'bad', moves: { ...b.moves, jab } } }
+    expect(() => validateCharacters(bad)).toThrow(/group/)
+  }
+})

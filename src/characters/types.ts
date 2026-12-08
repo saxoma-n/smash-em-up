@@ -37,6 +37,7 @@ export interface HitboxDef {
   hitstun: number // base hitstun frames
   activeFrom: number
   activeTo: number
+  group: number // multi-hit: a move hits each target at most once per group per move use (0 = single-hit)
 }
 
 // Frame data for one move. Total length is startup + active + endlag frames.

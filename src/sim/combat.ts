@@ -45,6 +45,12 @@ function overlaps(ax: number, ay: number, aw: number, ah: number, bx: number, by
   return 2 * Math.abs(ax - bx) < aw + bw && 2 * Math.abs(ay - by) < ah + bh
 }
 
+// hitIds entry for one target and hit group. Group 0 is the bare target id; 8 slots per group
+// assume at most 8 players.
+export function hitKey(target: number, group: number): number {
+  return group * 8 + target
+}
+
 // shielded is read before any hit applies, so a shield broken this frame still absorbs every
 // hit of the frame (order-independent).
 interface Hit { attacker: PlayerState; target: PlayerState; hb: HitboxDef; kb: number; shielded: boolean }
@@ -52,7 +58,8 @@ interface Hit { attacker: PlayerState; target: PlayerState; hb: HitboxDef; kb: n
 // Detects all hits from the pre-frame state, then applies them, so the result does not depend on
 // player order (a player hit this frame still lands its own active hitbox; knockback uses each
 // target's percent from before this frame). Each attacker hits a given target at most once per
-// move use (hitIds; cleared by moves.ts when the move ends). If several attackers hit one target
+// hit group per move use (hitIds holds hitKey(target, group); cleared by moves.ts when the move
+// ends), and at most once per frame. If several attackers hit one target
 // on the same frame, all damage is added and the highest attacker index sets the launch.
 export function resolveHits(state: GameState, defs: Record<string, CharacterDef>): void {
   const hits: Hit[] = []
@@ -64,17 +71,16 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     const acy = attacker.y - (adef.stats.height >> 1)
     for (const target of state.players) {
       if (target === attacker || outOfPlay(target) || target.invuln > 0) continue
-      if (attacker.hitIds.includes(target.id)) continue
       const ts = defs[target.charId].stats
       const tcy = target.y - (ts.height >> 1)
-      // First listed hitbox wins when several overlap (lower index = higher priority).
-      const hb = boxes.find(b => overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
+      // First listed hitbox whose group has not hit this target wins (lower index = higher priority).
+      const hb = boxes.find(b => !attacker.hitIds.includes(hitKey(target.id, b.group)) && overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
       if (hb) hits.push({ attacker, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield' })
     }
   }
   // Record hitIds before applying, so an attacker interrupted by a same-frame hit ends with empty
   // hitIds whatever the player order.
-  for (const { attacker, target } of hits) attacker.hitIds.push(target.id)
+  for (const { attacker, target, hb } of hits) attacker.hitIds.push(hitKey(target.id, hb.group))
   for (const { attacker, target, hb, kb, shielded } of hits) {
     if (shielded) {
       // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of

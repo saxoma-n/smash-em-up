@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import type { HitboxDef } from '../src/characters/types'
-import { checkKOs, knockback, RESPAWN_FRAMES, RESPAWN_INVULN, resolveHits, tickTimers } from '../src/sim/combat'
+import { checkKOs, hitKey, knockback, RESPAWN_FRAMES, RESPAWN_INVULN, resolveHits, tickTimers } from '../src/sim/combat'
 import { toFixed } from '../src/sim/fixed'
 import { advanceMove, startMove } from '../src/sim/moves'
 import { MAIN_STAGE } from '../src/sim/stage'
@@ -14,7 +14,7 @@ const jabBox = jab.hitboxes[0]
 const f = toFixed
 
 function hb(over: Partial<HitboxDef> = {}): HitboxDef {
-  return { x: 0, y: 0, w: f(10), h: f(10), damage: 5, baseKb: 512, kbGrowth: 1024, angle: 45, hitstun: 10, activeFrom: 0, activeTo: 0, ...over }
+  return { x: 0, y: 0, w: f(10), h: f(10), damage: 5, baseKb: 512, kbGrowth: 1024, angle: 45, hitstun: 10, activeFrom: 0, activeTo: 0, group: 0, ...over }
 }
 
 // Two grounded players on the main platform; p0 at x0 facing right, p1 at x1 facing left.
@@ -340,4 +340,59 @@ test('launch velocities never produce -0 (JSON round trip stays equal)', () => {
   expect(t2.status).toBe('hitstun')
   expect(Object.is(t2.vy, 0)).toBe(true)
   expect(JSON.parse(JSON.stringify(g2))).toEqual(g2)
+})
+
+// Synthetic multi-hit move: startup 1, active frames 1..3. Box k is group k, active on frame k+1.
+const mbox = (group: number, from: number, to = from, damage = 2) =>
+  hb({ w: f(80), h: f(80), damage, group, activeFrom: from, activeTo: to })
+function withMulti(hitboxes: HitboxDef[]): Record<string, typeof def> {
+  return { bruiser: { ...def, moves: { ...def.moves, multi: { startup: 1, active: 3, endlag: 2, hitboxes } } } }
+}
+// Runs `frames` frames of 'multi' (resolve, re-pin the target, advance), starting the move first.
+function runMulti(g: GameState, defs: Record<string, typeof def>, frames: number) {
+  const [a, t] = g.players
+  startMove(a, 'multi', NEUTRAL)
+  for (let i = 0; i < frames; i++) {
+    resolveHits(g, defs)
+    t.x = f(26); t.y = 0; t.vx = 0; t.vy = 0
+    advanceMove(a, defs.bruiser)
+  }
+}
+
+test('hitKey: group 0 is the target id; distinct for targets 0..3 x groups 0..7', () => {
+  expect(hitKey(3, 0)).toBe(3)
+  const keys = new Set<number>(); for (let t = 0; t < 4; t++) for (let g = 0; g < 8; g++) keys.add(hitKey(t, g))
+  expect(keys.size).toBe(32)
+})
+
+test('multi-hit: one box per group lands once per group', () => {
+  const g = duel()
+  const [a, t] = g.players
+  runMulti(g, withMulti([mbox(0, 1), mbox(1, 2), mbox(2, 3)]), 4)
+  expect(t.percent).toBe(6); expect([...a.hitIds].sort((x, y) => x - y)).toEqual([hitKey(1, 0), hitKey(1, 1), hitKey(1, 2)])
+})
+
+test('two boxes of the same group never hit one target twice in a move use, even on different frames', () => {
+  const g = duel()
+  runMulti(g, withMulti([mbox(1, 1), mbox(1, 3)]), 4)
+  expect(g.players[1].percent).toBe(2)
+})
+
+test('two groups overlapping on the same frame land one hit that frame (first listed), the other next frame', () => {
+  const g = duel()
+  const defs = withMulti([mbox(0, 1, 2, 3), mbox(1, 1, 2, 5)])
+  runMulti(g, defs, 2) // frames 0 and 1
+  expect(g.players[1].percent).toBe(3)
+  resolveHits(g, defs) // frame 2
+  expect(g.players[1].percent).toBe(8)
+})
+
+test('hit keys never carry into the next move use (multi-hit re-hit across moves)', () => {
+  const g = duel()
+  const [a, t] = g.players
+  const defs = withMulti([mbox(0, 1), mbox(1, 2), mbox(2, 3)])
+  runMulti(g, defs, 6) // whole move: 1 + 3 + 2 frames
+  expect(a.status).not.toBe('attack'); expect(a.hitIds).toEqual([])
+  runMulti(g, defs, 4)
+  expect(t.percent).toBe(12)
 })
