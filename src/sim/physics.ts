@@ -1,4 +1,6 @@
 import type { CharacterDef } from '../characters/types'
+import { fmul } from './fixed'
+import { motionAt } from './moves'
 import type { Stage } from './stage'
 import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 
@@ -60,6 +62,7 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   const move = p.status === 'attack' && p.moveId !== null ? def.moves[p.moveId] : undefined
   const attacking = p.status === 'attack'
   const canJump = canAct && !attacking
+  const key = move ? motionAt(move, p.statusFrame) : undefined
   const dir = canAct && (!attacking || (move?.movable === true && !p.grounded)) ? horizontal(input) : 0
 
   // Horizontal.
@@ -73,6 +76,7 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   } else if (canAct && (!attacking || move?.movable === true)) {
     p.vx = approach(p.vx, dir * st.airSpeed, st.airAccel)
   }
+  if (key?.vx !== undefined) p.vx = p.facing * key.vx + 0
 
   // Jump (rising edge only) and drop-through (DOWN rising edge on a soft platform).
   const jumpPressed = (input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0
@@ -87,8 +91,12 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
     p.y += 1 // start just below the top so the landing check does not catch it again
   }
 
-  // Gravity.
-  if (!p.grounded) p.vy = Math.min(p.vy + st.gravity, st.fallSpeed)
+  // A rising motion key lifts a grounded player off before the ground glue below can catch it.
+  if (key?.vy !== undefined && key.vy < 0 && p.grounded) { p.grounded = false; p.onPlatform = -1 }
+
+  // Gravity (scaled by the motion key), then the key's vy override, which may exceed fallSpeed.
+  if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
+  if (key?.vy !== undefined) p.vy = key.vy
 
   // Integrate.
   const prevY = p.y
@@ -124,9 +132,14 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
       p.grounded = true
       p.onPlatform = pl.id
       p.jumpsLeft = st.maxJumps
-      // Landing mid-aerial: skip ahead so exactly landingLag frames remain (never extending the
-      // move, never re-entering its active frames).
-      if (move?.landingLag !== undefined) {
+      // Landing mid-move with onLand switches moves (fresh hitIds, so it can hit the same targets).
+      if (move?.onLand !== undefined) {
+        p.moveId = move.onLand
+        p.statusFrame = 0
+        p.hitIds = []
+      } else if (move?.landingLag !== undefined) {
+        // Landing mid-aerial: skip ahead so exactly landingLag frames remain (never extending the
+        // move, never re-entering its active frames).
         const len = move.startup + move.active + move.endlag
         p.statusFrame = Math.max(p.statusFrame, len - move.landingLag, move.startup + move.active)
       }

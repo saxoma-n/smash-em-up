@@ -1,4 +1,4 @@
-import type { CharacterDef, HitboxDef } from '../characters/types'
+import type { CharacterDef, HitboxDef, MotionKey, MoveDef } from '../characters/types'
 import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 
 // Move state machine.
@@ -88,4 +88,14 @@ export function activeHitboxes(p: PlayerState, def: CharacterDef): HitboxDef[] {
   const m = def.moves[p.moveId]
   if (!m) return []
   return m.hitboxes.filter(h => h.activeFrom <= p.statusFrame && p.statusFrame <= h.activeTo)
+}
+
+// The motion key in effect at statusFrame: the last key with frame <= statusFrame, if any.
+export function motionAt(m: MoveDef, statusFrame: number): MotionKey | undefined {
+  let key: MotionKey | undefined
+  for (const k of m.motion ?? []) {
+    if (k.frame > statusFrame) break
+    key = k
+  }
+  return key
 }

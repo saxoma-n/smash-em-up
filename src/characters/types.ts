@@ -55,6 +55,11 @@ export interface ProjectileDef extends HitStats {
   life: number
 }
 
+// One motion keyframe, active from statusFrame `frame` until the next key. vx/vy are fixed-point
+// px/frame (vx facing right) and override velocity while active; gravityScale is FP (256 = normal).
+// A key with no fields hands control back to normal physics.
+export interface MotionKey { frame: number; vx?: number; vy?: number; gravityScale?: number }
+
 // Frame data for one move. Total length is startup + active + endlag frames.
 export interface MoveDef {
   startup: number // frames before the first active frame
@@ -65,6 +70,8 @@ export interface MoveDef {
   movable?: boolean // aerials: air drift still allowed while the move runs
   // Fires projectiles[kind] on statusFrame === frame from the body centre + (x, y) (facing right).
   spawn?: { frame: number; kind: number; x: number; y: number }
+  motion?: MotionKey[] // frames strictly ascending
+  onLand?: string // landing mid-move switches to this move (instead of landingLag)
 }
 
 export interface CharacterDef {

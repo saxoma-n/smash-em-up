@@ -1,10 +1,11 @@
 import { BRUISER } from './bruiser'
 import type { CharacterDef } from './types'
 
-export type { CharStats, CharacterDef, HitboxDef, HitStats, MoveDef, ProjectileDef } from './types'
+export type { CharStats, CharacterDef, HitboxDef, HitStats, MotionKey, MoveDef, ProjectileDef } from './types'
 
 // Throws on defs the sim cannot run: knockback divides by weight, so it must be positive;
-// hitbox groups feed hitKey, so they must be non-negative integers; a spawn must name a real projectile.
+// hitbox groups feed hitKey, so they must be non-negative integers; a spawn must name a real projectile;
+// motion frames must be strictly ascending (motionAt scans in order); onLand must name a real move.
 export function validateCharacters(chars: Record<string, CharacterDef>): void {
   for (const [key, c] of Object.entries(chars)) {
     if (!(c.stats.weight > 0)) throw new Error(`character ${key}: stats.weight must be > 0, got ${c.stats.weight}`)
@@ -15,6 +16,10 @@ export function validateCharacters(chars: Record<string, CharacterDef>): void {
       if (m.spawn && !(Number.isInteger(m.spawn.kind) && m.spawn.kind >= 0 && m.spawn.kind < (c.projectiles?.length ?? 0))) {
         throw new Error(`character ${key}: move ${moveId} spawn.kind ${m.spawn.kind} does not index projectiles`)
       }
+      m.motion?.forEach((k, i) => {
+        if (i > 0 && !(k.frame > m.motion![i - 1].frame)) throw new Error(`character ${key}: move ${moveId} motion frames must be strictly ascending`)
+      })
+      if (m.onLand !== undefined && !c.moves[m.onLand]) throw new Error(`character ${key}: move ${moveId} onLand names missing move ${m.onLand}`)
     }
   }
 }
