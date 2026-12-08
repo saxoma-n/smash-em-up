@@ -16,9 +16,33 @@ export interface CharStats {
   height: number
 }
 
-// Placeholder; the real move data shape arrives with the attack system.
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface MoveDef {}
+// One hitbox of a move. Geometry is fixed-point, relative to the attacker's centre with the
+// attacker facing right (combat mirrors x and angle for facing -1): (x, y) is the box centre
+// offset (y-down, so negative y is above the centre), w/h the full box size.
+// Frame window: activeFrom..activeTo inclusive, in frames since move start (see sim/moves.ts).
+export interface HitboxDef {
+  x: number
+  y: number
+  w: number
+  h: number
+  damage: number // whole percent added to the target
+  baseKb: number // launch speed at 0% (fixed-point px/frame, weight 100)
+  kbGrowth: number // extra launch speed per 100% target damage (fixed-point px/frame, weight 100)
+  angle: number // launch angle in degrees, facing right; 0 = forward, 90 = straight up
+  hitstun: number // base hitstun frames
+  activeFrom: number
+  activeTo: number
+}
+
+// Frame data for one move. Total length is startup + active + endlag frames.
+export interface MoveDef {
+  startup: number // frames before the first active frame
+  active: number // frames the move can hit
+  endlag: number // recovery frames after the last active frame
+  hitboxes: HitboxDef[]
+  landingLag?: number // aerials: lag frames when landing mid-move
+  movable?: boolean // aerials: air drift still allowed while the move runs
+}
 
 export interface CharacterDef {
   id: string

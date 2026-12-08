@@ -1,4 +1,13 @@
-import type { CharacterDef } from './types'
+import { toFixed } from '../sim/fixed'
+import type { CharacterDef, HitboxDef } from './types'
+
+// Hitbox builder in pixels (converted to fixed-point): box centre (x, y) relative to the
+// attacker's centre facing right, size w x h, knockback in px/frame, active frames inclusive.
+function hb(x: number, y: number, w: number, h: number, damage: number, baseKb: number, kbGrowth: number,
+  angle: number, hitstun: number, activeFrom: number, activeTo: number): HitboxDef {
+  const f = toFixed
+  return { x: f(x), y: f(y), w: f(w), h: f(h), damage, baseKb: f(baseKb), kbGrowth: f(kbGrowth), angle, hitstun, activeFrom, activeTo }
+}
 
 // Original mid-weight archetype. Numbers are benchmarked against typical mid-weight frame data
 // (full hop ~40 frames, run ~2 px/frame), not copied from any specific character.
@@ -22,5 +31,36 @@ export const BRUISER: CharacterDef = {
     width: 8192, // 32 px
     height: 12288, // 48 px
   },
-  moves: {},
+  // Move frame data is original and benchmark-informed (typical mid-weight frame data as a
+  // reference for startup, damage and knockback magnitudes), not a port of any real moveset.
+  // All values are tunable. Bruiser is 32x48 px, so its centre is 16 px from either side
+  // and 24 px from the feet. startup = frames before the first active frame (frames 0-based).
+  moves: {
+    // Quick straight punch: the fastest option, low damage and knockback.
+    jab: { startup: 3, active: 2, endlag: 12, hitboxes: [hb(26, -6, 22, 16, 3, 1.5, 1, 30, 8, 3, 4)] },
+    // Forward hook: mid-range poke.
+    ftilt: { startup: 7, active: 3, endlag: 20, hitboxes: [hb(30, -2, 32, 18, 9, 3, 5, 35, 14, 7, 9)] },
+    // Rising uppercut sweeping from the front to overhead; launches upward.
+    utilt: {
+      startup: 6, active: 6, endlag: 18, hitboxes: [
+        hb(18, -24, 28, 24, 8, 3, 4, 85, 13, 6, 8),
+        hb(0, -34, 36, 20, 7, 3, 4, 90, 13, 9, 11),
+      ],
+    },
+    // Low sweep at the feet; low launch angle.
+    dtilt: { startup: 5, active: 3, endlag: 14, hitboxes: [hb(28, 18, 34, 12, 7, 2.5, 3, 20, 12, 5, 7)] },
+    // Body spin around the whole fighter: strong early hit, weaker lingering hit.
+    nair: {
+      startup: 6, active: 12, endlag: 14, landingLag: 7, movable: true, hitboxes: [
+        hb(0, 0, 52, 52, 10, 3, 4, 40, 14, 6, 9),
+        hb(0, 0, 52, 52, 6, 2, 2.5, 40, 10, 10, 17),
+      ],
+    },
+    // Overhead forward haymaker in the air.
+    fair: { startup: 12, active: 4, endlag: 22, landingLag: 14, movable: true, hitboxes: [hb(26, -4, 30, 30, 13, 4, 7, 40, 18, 12, 15)] },
+    // Forward smash: slow wind-up, the strongest hit in the kit, long recovery.
+    smash: { startup: 14, active: 3, endlag: 34, hitboxes: [hb(34, -2, 40, 26, 18, 6, 10, 38, 24, 14, 16)] },
+    // Shoulder charge: committal mid-speed burst.
+    special: { startup: 12, active: 6, endlag: 28, hitboxes: [hb(22, 0, 28, 40, 12, 4.5, 6, 32, 18, 12, 17)] },
+  },
 }
