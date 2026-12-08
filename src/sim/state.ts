@@ -22,14 +22,43 @@ export function cloneState(s: GameState): GameState {
   return JSON.parse(JSON.stringify(s)) as GameState
 }
 
+type Mix = (n: number) => void
+type MixStr = (v: string | null) => void
+
+// One mixer per PlayerState field, in hash order. The mapped type makes this exhaustive:
+// adding a field to PlayerState without a mixer here is a compile error.
+const PLAYER_MIXERS: { [K in keyof PlayerState]-?: (v: PlayerState[K], mix: Mix, mixStr: MixStr) => void } = {
+  id: (v, mix) => mix(v),
+  charId: (v, _, mixStr) => mixStr(v),
+  x: (v, mix) => mix(v),
+  y: (v, mix) => mix(v),
+  vx: (v, mix) => mix(v),
+  vy: (v, mix) => mix(v),
+  facing: (v, mix) => mix(v),
+  grounded: (v, mix) => mix(v ? 1 : 0),
+  onPlatform: (v, mix) => mix(v),
+  jumpsLeft: (v, mix) => mix(v),
+  status: (v, _, mixStr) => mixStr(v),
+  statusFrame: (v, mix) => mix(v),
+  moveId: (v, _, mixStr) => mixStr(v),
+  percent: (v, mix) => mix(v),
+  stocks: (v, mix) => mix(v),
+  hitstun: (v, mix) => mix(v),
+  shield: (v, mix) => mix(v),
+  invuln: (v, mix) => mix(v),
+  respawn: (v, mix) => mix(v),
+  hitIds: (v, mix) => { mix(v.length); for (const id of v) mix(id) },
+}
+const PLAYER_KEYS = Object.keys(PLAYER_MIXERS) as (keyof PlayerState)[]
+
 // FNV-1a style 32-bit hash over every sim field in a fixed order.
 export function checksum(s: GameState): number {
   let h = 0x811c9dc5
-  const mix = (n: number) => {
+  const mix: Mix = (n) => {
     h = Math.imul(h ^ (n | 0), 0x01000193)
     h = Math.imul(h ^ (Math.floor(n / 4294967296) | 0), 0x01000193)
   }
-  const mixStr = (v: string | null) => {
+  const mixStr: MixStr = (v) => {
     if (v === null) { mix(-1); return }
     mix(v.length)
     for (let i = 0; i < v.length; i++) mix(v.charCodeAt(i))
@@ -40,13 +69,7 @@ export function checksum(s: GameState): number {
   mix(s.over ? 1 : 0)
   mix(s.players.length)
   for (const p of s.players) {
-    mix(p.id); mixStr(p.charId)
-    mix(p.x); mix(p.y); mix(p.vx); mix(p.vy)
-    mix(p.facing); mix(p.grounded ? 1 : 0); mix(p.onPlatform); mix(p.jumpsLeft)
-    mixStr(p.status); mix(p.statusFrame); mixStr(p.moveId)
-    mix(p.percent); mix(p.stocks); mix(p.hitstun); mix(p.shield); mix(p.invuln); mix(p.respawn)
-    mix(p.hitIds.length)
-    for (const id of p.hitIds) mix(id)
+    for (const k of PLAYER_KEYS) (PLAYER_MIXERS[k] as (v: unknown, mix: Mix, mixStr: MixStr) => void)(p[k], mix, mixStr)
   }
   return h >>> 0
 }

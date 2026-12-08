@@ -14,10 +14,22 @@ test('checksum is an unsigned 32-bit integer and covers rng, frame, hitIds', () 
   expect(Number.isInteger(base) && base >= 0 && base <= 0xffffffff).toBe(true)
   for (const mut of [(s: typeof g) => { s.frame++ }, (s: typeof g) => { s.rng.s++ }, (s: typeof g) => { s.players[0].hitIds.push(1) }, (s: typeof g) => { s.over = true }, (s: typeof g) => { s.winner = 0 }]) { const c = cloneState(g); mut(c); expect(checksum(c)).not.toBe(base) }
 })
-test('players start grounded on the main platform, facing the centre; spawns above main platform', () => {
+test('players start airborne (falling) with spawns above the main platform', () => {
   const g = createGame(['a','b','c','d'], 3, 1); const main = BATTLEFIELD.platforms.find(p => p.solid)!
   expect(BATTLEFIELD.spawns).toHaveLength(4)
   for (const s of BATTLEFIELD.spawns) { expect(s.x).toBeGreaterThan(main.x1); expect(s.x).toBeLessThan(main.x2); expect(s.y).toBeLessThanOrEqual(main.y) }
   expect(g.players.every(p => p.onPlatform === -1 && !p.grounded && p.status === 'fall')).toBe(true)
 })
 test('input constants', () => { expect(BTN.SHIELD).toBe(128); expect(NEUTRAL).toEqual({ buttons: 0, sx: 0, sy: 0 }) })
+test('checksum output is pinned (guards against accidental hash changes)', () => {
+  const g = createGame(['bruiser','bruiser','bruiser'], 3, 42); g.players[1].moveId = 'jab'; g.players[2].hitIds.push(0, 3); g.players[0].vx = -1234; g.winner = -1
+  expect(checksum(g)).toBe(1348384755)
+})
+test('changing any player field changes the checksum', () => {
+  const g = createGame(['bruiser','bruiser'], 3, 1); const base = checksum(g)
+  for (const k of Object.keys(g.players[0]) as (keyof typeof g.players[0])[]) {
+    const c = cloneState(g); const p = c.players[0] as unknown as Record<string, unknown>; const v = p[k]
+    p[k] = typeof v === 'number' ? v + 1 : typeof v === 'boolean' ? !v : Array.isArray(v) ? [...v, 9] : k === 'status' ? 'idle' : 'z'
+    expect(checksum(c), k).not.toBe(base)
+  }
+})
