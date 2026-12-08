@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { drawGame } from '../src/render/draw'
 import { drawHud } from '../src/render/hud'
-import { BATTLEFIELD } from '../src/sim/stage'
+import { MAIN_STAGE } from '../src/sim/stage'
 import { cloneState, createGame, checksum } from '../src/sim/state'
 import { step } from '../src/sim/step'
 import { BTN, NEUTRAL, type FrameInput } from '../src/sim/types'
@@ -30,7 +30,7 @@ test('renderer draws players, platforms, HUD and debug boxes without touching st
   const snapshot = JSON.stringify(s)
   for (const debug of [false, true]) {
     const { ctx, calls } = fakeCtx()
-    drawGame(ctx, s, BATTLEFIELD, debug)
+    drawGame(ctx, s, MAIN_STAGE, debug)
     drawHud(ctx, s)
     expect(calls.filter(c => c.startsWith('fillRect')).length).toBeGreaterThan(8)
     expect(calls.some(c => c.startsWith('fillText(P1'))).toBe(true)

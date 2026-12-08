@@ -4,7 +4,7 @@ import type { HitboxDef } from '../src/characters/types'
 import { checkKOs, knockback, RESPAWN_FRAMES, RESPAWN_INVULN, resolveHits, tickTimers } from '../src/sim/combat'
 import { toFixed } from '../src/sim/fixed'
 import { advanceMove, startMove } from '../src/sim/moves'
-import { BATTLEFIELD } from '../src/sim/stage'
+import { MAIN_STAGE } from '../src/sim/stage'
 import { checksum, cloneState, createGame } from '../src/sim/state'
 import { NEUTRAL, type GameState, type PlayerState } from '../src/sim/types'
 
@@ -247,56 +247,56 @@ test('tickTimers: respawn counts down, then grants invuln', () => {
 test('leaving the blast zone costs a stock, resets percent, respawns invulnerable at a spawn', () => {
   const g = duel()
   const p = g.players[1]
-  p.percent = 120; p.x = BATTLEFIELD.blast.right + 1; p.vx = 5000; p.status = 'hitstun'; p.hitstun = 30
+  p.percent = 120; p.x = MAIN_STAGE.blast.right + 1; p.vx = 5000; p.status = 'hitstun'; p.hitstun = 30
   p.grounded = false; p.onPlatform = -1
-  checkKOs(g, BATTLEFIELD)
+  checkKOs(g, MAIN_STAGE)
   expect(p.stocks).toBe(2); expect(p.percent).toBe(0)
   expect(p.respawn).toBe(RESPAWN_FRAMES)
   expect(p.vx).toBe(0); expect(p.vy).toBe(0); expect(p.hitstun).toBe(0)
   expect(p.status).toBe('fall'); expect(p.grounded).toBe(false); expect(p.onPlatform).toBe(-1)
-  const sp = BATTLEFIELD.spawns[p.id]
+  const sp = MAIN_STAGE.spawns[p.id]
   expect(p.x).toBe(sp.x); expect(p.y).toBe(sp.y)
   expect(g.over).toBe(false); expect(g.winner).toBeNull()
   // A second check while waiting does not cost another stock.
-  checkKOs(g, BATTLEFIELD)
+  checkKOs(g, MAIN_STAGE)
   expect(p.stocks).toBe(2)
   for (let i = 0; i < RESPAWN_FRAMES; i++) tickTimers(p)
   expect(p.respawn).toBe(0); expect(p.invuln).toBe(RESPAWN_INVULN); expect(RESPAWN_INVULN).toBe(120)
   // Every blast edge counts; inside (or exactly on) the edge does not.
-  const b = BATTLEFIELD.blast
+  const b = MAIN_STAGE.blast
   for (const [x, y, out] of [[b.left - 1, 0, true], [0, b.top - 1, true], [0, b.bottom + 1, true], [b.right, 0, false], [0, b.bottom, false]] as const) {
     const h = duel(); h.players[0].x = x; h.players[0].y = y
-    checkKOs(h, BATTLEFIELD)
+    checkKOs(h, MAIN_STAGE)
     expect(h.players[0].stocks, `${x},${y}`).toBe(out ? 2 : 3)
   }
 })
 
 test('last stock lost -> status dead; last survivor wins', () => {
   const g = duel(0, f(26), 3)
-  g.players[1].stocks = 1; g.players[1].y = BATTLEFIELD.blast.bottom + 1
-  checkKOs(g, BATTLEFIELD)
+  g.players[1].stocks = 1; g.players[1].y = MAIN_STAGE.blast.bottom + 1
+  checkKOs(g, MAIN_STAGE)
   expect(g.players[1].status).toBe('dead'); expect(g.players[1].stocks).toBe(0)
   expect(g.over).toBe(false) // two players still alive
   // A dead player outside the blast zone is not KO'd again.
-  checkKOs(g, BATTLEFIELD)
+  checkKOs(g, MAIN_STAGE)
   expect(g.players[1].stocks).toBe(0)
-  g.players[2].stocks = 1; g.players[2].x = BATTLEFIELD.blast.left - 1
-  checkKOs(g, BATTLEFIELD)
+  g.players[2].stocks = 1; g.players[2].x = MAIN_STAGE.blast.left - 1
+  checkKOs(g, MAIN_STAGE)
   expect(g.players[2].status).toBe('dead')
   expect(g.over).toBe(true); expect(g.winner).toBe(0)
 })
 
 test('two players lose last stock on the same frame -> over, winner -1', () => {
   const g = duel()
-  for (const p of g.players) { p.stocks = 1; p.y = BATTLEFIELD.blast.top - 1 }
-  checkKOs(g, BATTLEFIELD)
+  for (const p of g.players) { p.stocks = 1; p.y = MAIN_STAGE.blast.top - 1 }
+  checkKOs(g, MAIN_STAGE)
   expect(g.players.every(p => p.status === 'dead')).toBe(true)
   expect(g.over).toBe(true); expect(g.winner).toBe(-1)
   // A respawning player still counts as alive.
   const h = duel()
-  h.players[0].stocks = 1; h.players[0].x = BATTLEFIELD.blast.right + 1
-  h.players[1].stocks = 2; h.players[1].x = BATTLEFIELD.blast.right + 1
-  checkKOs(h, BATTLEFIELD)
+  h.players[0].stocks = 1; h.players[0].x = MAIN_STAGE.blast.right + 1
+  h.players[1].stocks = 2; h.players[1].x = MAIN_STAGE.blast.right + 1
+  checkKOs(h, MAIN_STAGE)
   expect(h.over).toBe(true); expect(h.winner).toBe(1)
 })
 

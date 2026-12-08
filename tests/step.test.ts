@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import { toFixed } from '../src/sim/fixed'
-import { BATTLEFIELD } from '../src/sim/stage'
+import { MAIN_STAGE } from '../src/sim/stage'
 import { checksum, cloneState, createGame } from '../src/sim/state'
 import { step } from '../src/sim/step'
 import { BTN, NEUTRAL, type FrameInput, type GameState } from '../src/sim/types'
@@ -17,7 +17,7 @@ function lcg(seed: number) {
   return (n: number) => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return (s >>> 8) % n }
 }
 
-const main = BATTLEFIELD.platforms[0]
+const main = MAIN_STAGE.platforms[0]
 const dirBtn = (d: number) => (d > 0 ? BTN.RIGHT : BTN.LEFT)
 
 // A scripted, noisy bot: chases the nearest opponent and attacks, shields, dodges, jumps, and

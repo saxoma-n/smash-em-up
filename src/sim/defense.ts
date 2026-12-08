@@ -28,7 +28,7 @@ const CAN_DEFEND: readonly Status[] = ['idle', 'run', 'shield']
 export interface Ledge { x: number; y: number; side: 1 | -1 }
 
 // Only solid platforms have ledges (both ends); soft platforms can be jumped through from below,
-// so they have none. On BATTLEFIELD that is the main platform only. Order: by platform, left first.
+// so they have none. On MAIN_STAGE that is the main platform only. Order: by platform, left first.
 export function ledges(stage: Stage): Ledge[] {
   const out: Ledge[] = []
   for (const pl of stage.platforms) {

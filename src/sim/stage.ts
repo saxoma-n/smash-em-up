@@ -10,7 +10,7 @@ export interface Stage {
 // Fixed-point coordinates, origin at the centre of the main platform's top surface, y grows downward.
 const f = toFixed
 
-export const BATTLEFIELD: Stage = {
+export const MAIN_STAGE: Stage = {
   platforms: [
     { id: 0, x1: f(-300), x2: f(300), y: f(0), solid: true },
     { id: 1, x1: f(-220), x2: f(-100), y: f(-100), solid: false },

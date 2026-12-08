@@ -3,7 +3,7 @@ import { GAME_KEYS, readKeyboard } from '../input/keyboard'
 import { readGamepad, type PadLike } from '../input/gamepad'
 import { drawGame } from '../render/draw'
 import { drawHud } from '../render/hud'
-import { BATTLEFIELD } from '../sim/stage'
+import { MAIN_STAGE } from '../sim/stage'
 import { createGame } from '../sim/state'
 import { step } from '../sim/step'
 import { NEUTRAL, type FrameInput, type GameState } from '../sim/types'
@@ -49,7 +49,7 @@ function readInputs(): FrameInput[] {
 
 function tick(): void {
   const inputs = readInputs()
-  state = step(state, inputs, prevInputs, BATTLEFIELD)
+  state = step(state, inputs, prevInputs, MAIN_STAGE)
   prevInputs = inputs
 }
 
@@ -58,7 +58,7 @@ function render(): void {
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
   const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-  drawGame(ctx, state, BATTLEFIELD, debug)
+  drawGame(ctx, state, MAIN_STAGE, debug)
   drawHud(ctx, state)
 }
 

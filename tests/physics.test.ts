@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import { toFixed } from '../src/sim/fixed'
 import { applyMovement } from '../src/sim/physics'
-import { BATTLEFIELD } from '../src/sim/stage'
+import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type PlayerState } from '../src/sim/types'
 
@@ -16,16 +16,16 @@ function airborne(x = 0, y = toFixed(-50)): PlayerState {
   return p
 }
 function grounded(platformId = 0, x = 0): PlayerState {
-  const plat = BATTLEFIELD.platforms[platformId]
+  const plat = MAIN_STAGE.platforms[platformId]
   const p = airborne(x, plat.y)
   p.grounded = true; p.onPlatform = platformId; p.jumpsLeft = st.maxJumps; p.status = 'idle'
   return p
 }
 // Runs n frames with the same input; prev is the previous frame's input.
 function run(p: PlayerState, input: FrameInput, n: number, prev: FrameInput = input) {
-  for (let i = 0; i < n; i++) { applyMovement(p, input, i === 0 ? prev : input, def, BATTLEFIELD); }
+  for (let i = 0; i < n; i++) { applyMovement(p, input, i === 0 ? prev : input, def, MAIN_STAGE); }
 }
-function press(p: PlayerState, buttons: number) { applyMovement(p, inp(buttons), NEUTRAL, def, BATTLEFIELD) }
+function press(p: PlayerState, buttons: number) { applyMovement(p, inp(buttons), NEUTRAL, def, MAIN_STAGE) }
 
 test('bruiser is registered with sane integer stats', () => {
   expect(def.id).toBe('bruiser')
@@ -52,7 +52,7 @@ test('spawned airborne player lands on the platform below it and gains its jumps
   const p = createGame(['bruiser', 'bruiser'], 3, 1).players[0] // spawn x -180 px is above soft platform 1
   expect(p.jumpsLeft).toBe(0)
   run(p, NEUTRAL, 120)
-  expect(p.grounded).toBe(true); expect(p.onPlatform).toBe(1); expect(p.y).toBe(BATTLEFIELD.platforms[1].y)
+  expect(p.grounded).toBe(true); expect(p.onPlatform).toBe(1); expect(p.y).toBe(MAIN_STAGE.platforms[1].y)
   expect(p.jumpsLeft).toBe(st.maxJumps); expect(p.status).toBe('idle')
 })
 
@@ -113,7 +113,7 @@ test('holding jump does not re-trigger (edge only)', () => {
 })
 
 test('soft platform: rising through it does not land, falling onto it lands', () => {
-  const soft = BATTLEFIELD.platforms[1]
+  const soft = MAIN_STAGE.platforms[1]
   const midX = (soft.x1 + soft.x2) / 2
   const p = airborne(midX, soft.y + toFixed(20)) // just below the soft platform
   p.vy = -st.jumpVel
@@ -128,11 +128,11 @@ test('soft platform: rising through it does not land, falling onto it lands', ()
 })
 
 test('DOWN on soft platform drops through, on solid does not', () => {
-  const p = grounded(1, (BATTLEFIELD.platforms[1].x1 + BATTLEFIELD.platforms[1].x2) / 2)
+  const p = grounded(1, (MAIN_STAGE.platforms[1].x1 + MAIN_STAGE.platforms[1].x2) / 2)
   press(p, BTN.DOWN)
   expect(p.grounded).toBe(false); expect(p.onPlatform).toBe(-1)
   run(p, inp(BTN.DOWN), 5)
-  expect(p.grounded).toBe(false); expect(p.y).toBeGreaterThan(BATTLEFIELD.platforms[1].y)
+  expect(p.grounded).toBe(false); expect(p.y).toBeGreaterThan(MAIN_STAGE.platforms[1].y)
   expect(p.jumpsLeft).toBe(st.maxJumps - 1)
   run(p, NEUTRAL, 120)
   expect(p.onPlatform).toBe(0)
@@ -143,7 +143,7 @@ test('DOWN on soft platform drops through, on solid does not', () => {
 })
 
 test('walking off a platform edge makes the player airborne with only the air jump', () => {
-  const plat = BATTLEFIELD.platforms[2]
+  const plat = MAIN_STAGE.platforms[2]
   const p = grounded(2, plat.x2 - toFixed(4))
   for (let i = 0; i < 30 && p.grounded; i++) run(p, inp(BTN.RIGHT), 1)
   expect(p.grounded).toBe(false); expect(p.onPlatform).toBe(-1); expect(p.status).toBe('fall'); expect(p.jumpsLeft).toBe(st.maxJumps - 1)
@@ -179,7 +179,7 @@ test('no horizontal control during hitstun', () => {
 })
 
 test('movement is deterministic and integer-only', () => {
-  const mk = () => { const p = grounded(0); const seq = [BTN.RIGHT, BTN.RIGHT | BTN.JUMP, BTN.LEFT, BTN.JUMP, 0, BTN.DOWN]; for (let i = 0; i < 300; i++) applyMovement(p, inp(seq[i % 6], (i * 37) % 255 - 127), inp(seq[(i + 5) % 6]), def, BATTLEFIELD); return p }
+  const mk = () => { const p = grounded(0); const seq = [BTN.RIGHT, BTN.RIGHT | BTN.JUMP, BTN.LEFT, BTN.JUMP, 0, BTN.DOWN]; for (let i = 0; i < 300; i++) applyMovement(p, inp(seq[i % 6], (i * 37) % 255 - 127), inp(seq[(i + 5) % 6]), def, MAIN_STAGE); return p }
   const a = mk(); const b = mk()
   expect(a).toEqual(b)
   for (const v of [a.x, a.y, a.vx, a.vy]) expect(Number.isInteger(v)).toBe(true)
@@ -233,9 +233,9 @@ test('landing during an aerial cuts the move to landingLag frames with no hitbox
 })
 
 test('sliding off the ground while shielding drops the shield status', () => {
-  const plat = BATTLEFIELD.platforms[2]
+  const plat = MAIN_STAGE.platforms[2]
   const p = grounded(2, plat.x2 - toFixed(1))
   p.vx = st.runSpeed; p.status = 'shield'
-  applyMovement(p, inp(BTN.SHIELD), inp(BTN.SHIELD), def, BATTLEFIELD)
+  applyMovement(p, inp(BTN.SHIELD), inp(BTN.SHIELD), def, MAIN_STAGE)
   expect(p.grounded).toBe(false); expect(p.status).toBe('fall'); expect(p.statusFrame).toBe(0)
 })

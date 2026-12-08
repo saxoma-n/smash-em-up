@@ -1,11 +1,11 @@
 import { CHARACTERS } from '../characters'
 import { createRng } from './rng'
-import { BATTLEFIELD } from './stage'
+import { MAIN_STAGE } from './stage'
 import type { GameState, PlayerState } from './types'
 
 export function createGame(charIds: string[], stocks: number, seed: number): GameState {
   if (charIds.length < 2 || charIds.length > 4) throw new Error(`createGame needs 2 to 4 players, got ${charIds.length}`)
-  const spawns = BATTLEFIELD.spawns
+  const spawns = MAIN_STAGE.spawns
   const players: PlayerState[] = charIds.map((charId, i) => {
     const def = CHARACTERS[charId]
     if (!def) throw new Error(`createGame: unknown character ${charId}`)

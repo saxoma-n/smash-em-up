@@ -5,7 +5,7 @@ import { applyDefense, ledges, SHIELD_BREAK_STUN, SHIELD_DRAIN, SHIELD_REGEN } f
 import { FP, toFixed } from '../src/sim/fixed'
 import { advanceMove, startMove } from '../src/sim/moves'
 import { applyMovement } from '../src/sim/physics'
-import { BATTLEFIELD } from '../src/sim/stage'
+import { MAIN_STAGE } from '../src/sim/stage'
 import { checksum, cloneState, createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type GameState, type PlayerState } from '../src/sim/types'
 
@@ -27,14 +27,14 @@ function duel(x0 = 0, x1 = f(26)): GameState {
 }
 // One defense frame for player i, with the previous frame's input.
 function defend(g: GameState, i: number, input: FrameInput, prev: FrameInput = input) {
-  applyDefense(g.players[i], input, prev, def, BATTLEFIELD, g.players)
+  applyDefense(g.players[i], input, prev, def, MAIN_STAGE, g.players)
 }
 function jabActive(p: PlayerState) {
   startMove(p, 'jab', NEUTRAL)
   for (let k = 0; k < def.moves.jab.startup; k++) advanceMove(p, def)
 }
 
-const main = BATTLEFIELD.platforms[0]
+const main = MAIN_STAGE.platforms[0]
 const halfW = st.width >> 1
 // Hanging position at the main platform's left ledge: body just outside, top of body at the top.
 const hangLeft = { x: main.x1 - halfW, y: main.y + st.height }
@@ -54,7 +54,7 @@ test('bruiser defense stats are positive integers in a sane relation', () => {
 })
 
 test('only the solid main platform has grabbable ledges, one at each end', () => {
-  const ls = ledges(BATTLEFIELD)
+  const ls = ledges(MAIN_STAGE)
   expect(ls).toEqual([{ x: main.x1, y: main.y, side: 1 }, { x: main.x2, y: main.y, side: -1 }])
 })
 
@@ -72,7 +72,7 @@ test('shield held drains and release regenerates, capped at shieldMax', () => {
   expect(p.shield).toBe(st.shieldMax)
   // Shielding stops run input: physics does not run or turn a shielding player.
   defend(g, 0, SHIELD, NEUTRAL)
-  applyMovement(p, inp(BTN.SHIELD | BTN.LEFT), SHIELD, def, BATTLEFIELD)
+  applyMovement(p, inp(BTN.SHIELD | BTN.LEFT), SHIELD, def, MAIN_STAGE)
   expect(p.vx).toBe(0); expect(p.facing).toBe(1); expect(p.status).toBe('shield')
 })
 
@@ -153,7 +153,7 @@ test('ledge grab snaps position and grants invuln; jump leaves ledge', () => {
   // Hanging: physics leaves the player in place (no gravity), and stays invulnerable every frame.
   for (let k = 0; k < 30; k++) {
     defend(g, 0, NEUTRAL)
-    applyMovement(p, NEUTRAL, NEUTRAL, def, BATTLEFIELD)
+    applyMovement(p, NEUTRAL, NEUTRAL, def, MAIN_STAGE)
     expect(p.invuln).toBeGreaterThan(0)
     tickTimers(p)
   }
@@ -161,7 +161,7 @@ test('ledge grab snaps position and grants invuln; jump leaves ledge', () => {
   // JUMP leaves with a jump (step order: defense, then movement) and keeps the air jump.
   const jump = inp(BTN.JUMP)
   defend(g, 0, jump, NEUTRAL)
-  applyMovement(p, jump, NEUTRAL, def, BATTLEFIELD)
+  applyMovement(p, jump, NEUTRAL, def, MAIN_STAGE)
   expect(p.status).toBe('jump'); expect(p.vy).toBeLessThan(0); expect(p.jumpsLeft).toBe(st.maxJumps - 1)
   const jumpVy = p.vy
   // UP leaves the same way.
@@ -169,13 +169,13 @@ test('ledge grab snaps position and grants invuln; jump leaves ledge', () => {
   defend(g2, 0, inp(BTN.RIGHT))
   const up = inp(BTN.UP)
   defend(g2, 0, up, NEUTRAL)
-  applyMovement(q, up, NEUTRAL, def, BATTLEFIELD)
+  applyMovement(q, up, NEUTRAL, def, MAIN_STAGE)
   expect(q.status).toBe('jump'); expect(q.vy).toBe(jumpVy); expect(q.jumpsLeft).toBe(st.maxJumps - 1)
   // DOWN drops: falls under gravity and does not regrab while DOWN is held.
   const g3 = duel(); const r = nearLeftLedge(g3, 0)
   defend(g3, 0, inp(BTN.RIGHT))
   const down = inp(BTN.DOWN | BTN.RIGHT)
-  for (let k = 0; k < 3; k++) { defend(g3, 0, down, k === 0 ? NEUTRAL : down); applyMovement(r, down, down, def, BATTLEFIELD) }
+  for (let k = 0; k < 3; k++) { defend(g3, 0, down, k === 0 ? NEUTRAL : down); applyMovement(r, down, down, def, MAIN_STAGE) }
   expect(r.status).toBe('fall'); expect(r.vy).toBeGreaterThan(0); expect(r.y).toBeGreaterThan(hangLeft.y)
   expect(r.jumpsLeft).toBe(st.maxJumps)
 })
@@ -188,7 +188,7 @@ test('ledge is not grabbed when rising, above range, or on a soft platform', () 
   defend(g, 0, inp(BTN.RIGHT)); expect(p.status).toBe('fall')
   nearLeftLedge(g, 0); p.x = hangLeft.x - st.ledgeRange - 1
   defend(g, 0, inp(BTN.RIGHT)); expect(p.status).toBe('fall')
-  const soft = BATTLEFIELD.platforms[1]
+  const soft = MAIN_STAGE.platforms[1]
   nearLeftLedge(g, 0); p.x = soft.x1 - halfW; p.y = soft.y + st.height
   defend(g, 0, inp(BTN.RIGHT)); expect(p.status).toBe('fall')
 })

@@ -3,7 +3,7 @@ import { checkKOs, resolveHits, tickTimers } from './combat'
 import { applyDefense } from './defense'
 import { advanceMove, selectMove, startMove } from './moves'
 import { applyMovement } from './physics'
-import { BATTLEFIELD, type Stage } from './stage'
+import { MAIN_STAGE, type Stage } from './stage'
 import { cloneState } from './state'
 import type { FrameInput, GameState } from './types'
 
@@ -19,7 +19,7 @@ import type { FrameInput, GameState } from './types'
 // the same frame, and invulnerability set by defense is read by resolveHits before tickTimers.
 // A finished match (state.over) is returned as an unchanged clone; the frame does not advance.
 export function step(state: GameState, inputs: readonly FrameInput[], prevInputs: readonly FrameInput[],
-  stage: Stage = BATTLEFIELD): GameState {
+  stage: Stage = MAIN_STAGE): GameState {
   const n = state.players.length
   if (inputs.length !== n || prevInputs.length !== n) {
     throw new Error(`step: expected ${n} inputs, got ${inputs.length} (prev ${prevInputs.length})`)
