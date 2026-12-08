@@ -1,3 +1,4 @@
+import { CHARACTERS } from '../characters'
 import { createRng } from './rng'
 import { BATTLEFIELD } from './stage'
 import type { GameState, PlayerState } from './types'
@@ -6,12 +7,14 @@ export function createGame(charIds: string[], stocks: number, seed: number): Gam
   if (charIds.length < 2 || charIds.length > 4) throw new Error(`createGame needs 2 to 4 players, got ${charIds.length}`)
   const spawns = BATTLEFIELD.spawns
   const players: PlayerState[] = charIds.map((charId, i) => {
+    const def = CHARACTERS[charId]
+    if (!def) throw new Error(`createGame: unknown character ${charId}`)
     const sp = spawns[i]
     return {
       id: i, charId, x: sp.x, y: sp.y, vx: 0, vy: 0,
       facing: sp.x < 0 ? 1 : -1, grounded: false, onPlatform: -1, jumpsLeft: 0,
       status: 'fall', statusFrame: 0, moveId: null,
-      percent: 0, stocks, hitstun: 0, shield: 0, invuln: 0, respawn: 0, hitIds: [],
+      percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [],
     }
   })
   return { frame: 0, rng: createRng(seed), players, winner: null, over: false }

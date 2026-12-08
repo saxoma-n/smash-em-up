@@ -1,5 +1,6 @@
 // Character definitions are plain data. All stats are fixed-point (256 = 1 px), per frame,
-// except maxJumps (a count) and weight (unitless, 100 = mid-weight).
+// except maxJumps (a count), weight (unitless, 100 = mid-weight) and the frame counts
+// dodgeFrames / dodgeInvuln.
 export interface CharStats {
   runSpeed: number // max ground speed
   airSpeed: number // max air drift speed
@@ -14,6 +15,10 @@ export interface CharStats {
   weight: number
   width: number
   height: number
+  shieldMax: number // full shield, fixed-point shield HP: 256 = 1 HP, and a hit costs damage * 256
+  dodgeFrames: number // frames a dodge lasts
+  dodgeInvuln: number // invulnerable frames from the start of a dodge (<= dodgeFrames)
+  ledgeRange: number // max distance (each axis) from the hanging position at which a ledge is grabbed
 }
 
 // One hitbox of a move. Geometry is fixed-point, relative to the attacker's centre with the

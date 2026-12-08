@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { BATTLEFIELD } from '../src/sim/stage'
+import { CHARACTERS } from '../src/characters'
 import { checksum, cloneState, createGame } from '../src/sim/state'
 import { BTN, NEUTRAL } from '../src/sim/types'
 
@@ -10,19 +11,20 @@ test('stage has one solid and three soft platforms', () => { expect(BATTLEFIELD.
 test('state survives a JSON round trip', () => { const g = createGame(['bruiser','bruiser','bruiser','bruiser'], 3, 7); expect(JSON.parse(JSON.stringify(g))).toEqual(g) })
 test('createGame rejects fewer than 2 or more than 4 players', () => { expect(() => createGame(['a'], 3, 1)).toThrow(); expect(() => createGame(['a','a','a','a','a'], 3, 1)).toThrow() })
 test('checksum is an unsigned 32-bit integer and covers rng, frame, hitIds', () => {
-  const g = createGame(['a','b'], 3, 1); const base = checksum(g)
+  const g = createGame(['bruiser','bruiser'], 3, 1); const base = checksum(g)
   expect(Number.isInteger(base) && base >= 0 && base <= 0xffffffff).toBe(true)
   for (const mut of [(s: typeof g) => { s.frame++ }, (s: typeof g) => { s.rng.s++ }, (s: typeof g) => { s.players[0].hitIds.push(1) }, (s: typeof g) => { s.over = true }, (s: typeof g) => { s.winner = 0 }]) { const c = cloneState(g); mut(c); expect(checksum(c)).not.toBe(base) }
 })
 test('players start airborne (falling) with spawns above the main platform', () => {
-  const g = createGame(['a','b','c','d'], 3, 1); const main = BATTLEFIELD.platforms.find(p => p.solid)!
+  const g = createGame(['bruiser','bruiser','bruiser','bruiser'], 3, 1); const main = BATTLEFIELD.platforms.find(p => p.solid)!
   expect(BATTLEFIELD.spawns).toHaveLength(4)
   for (const s of BATTLEFIELD.spawns) { expect(s.x).toBeGreaterThan(main.x1); expect(s.x).toBeLessThan(main.x2); expect(s.y).toBeLessThanOrEqual(main.y) }
   expect(g.players.every(p => p.onPlatform === -1 && !p.grounded && p.status === 'fall')).toBe(true)
 })
 test('input constants', () => { expect(BTN.SHIELD).toBe(128); expect(NEUTRAL).toEqual({ buttons: 0, sx: 0, sy: 0 }) })
 test('checksum output is pinned (guards against accidental hash changes)', () => {
-  const g = createGame(['bruiser','bruiser','bruiser'], 3, 42); g.players[1].moveId = 'jab'; g.players[2].hitIds.push(0, 3); g.players[0].vx = -1234; g.winner = -1
+  // shield is zeroed so the pin (captured before shield started at shieldMax) still guards the hash.
+  const g = createGame(['bruiser','bruiser','bruiser'], 3, 42); g.players.forEach(p => { p.shield = 0 }); g.players[1].moveId = 'jab'; g.players[2].hitIds.push(0, 3); g.players[0].vx = -1234; g.winner = -1
   expect(checksum(g)).toBe(1348384755)
 })
 test('changing any player field changes the checksum', () => {
@@ -33,3 +35,9 @@ test('changing any player field changes the checksum', () => {
     expect(checksum(c), k).not.toBe(base)
   }
 })
+test('players start with a full shield (stats.shieldMax)', () => {
+  const g = createGame(['bruiser','bruiser'], 3, 1)
+  expect(CHARACTERS.bruiser.stats.shieldMax).toBeGreaterThan(0)
+  expect(g.players.every(p => p.shield === CHARACTERS.bruiser.stats.shieldMax)).toBe(true)
+})
+test('createGame rejects an unknown character id', () => { expect(() => createGame(['bruiser','nobody'], 3, 1)).toThrow(/nobody/) })

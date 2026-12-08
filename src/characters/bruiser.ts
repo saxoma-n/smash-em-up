@@ -30,6 +30,10 @@ export const BRUISER: CharacterDef = {
     weight: 100,
     width: 8192, // 32 px
     height: 12288, // 48 px
+    shieldMax: 12800, // 50 shield HP: a full shield absorbs 50% worth of hits
+    dodgeFrames: 26, // spot dodge, ~0.43 s
+    dodgeInvuln: 15, // invulnerable for the first 15 frames, then 11 vulnerable recovery frames
+    ledgeRange: 6144, // 24 px
   },
   // Move frame data is original and benchmark-informed (typical mid-weight frame data as a
   // reference for startup, damage and knockback magnitudes), not a port of any real moveset.
