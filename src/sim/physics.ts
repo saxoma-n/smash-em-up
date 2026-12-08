@@ -3,13 +3,13 @@ import type { Stage } from './stage'
 import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 
 const STICK_DEADZONE = 24 // |sx| below this is neutral
-const STICK_DOWN = 64 // sy at or above this counts as DOWN (y grows downward, so +sy = down)
+export const STICK_DOWN = 64 // sy at or above this counts as DOWN (y grows downward, so +sy = down)
 
 // Movement statuses this module owns; anything else (attack, hitstun, ...) is left alone.
 const MOVE_STATUSES: readonly Status[] = ['idle', 'run', 'jump', 'fall']
 
 // -1, 0 or 1. Digital LEFT/RIGHT win over the stick; both held is neutral.
-function horizontal(input: FrameInput): number {
+export function horizontal(input: FrameInput): number {
   const l = (input.buttons & BTN.LEFT) !== 0
   const r = (input.buttons & BTN.RIGHT) !== 0
   if (l || r) return l === r ? 0 : r ? 1 : -1
@@ -18,7 +18,7 @@ function horizontal(input: FrameInput): number {
   return 0
 }
 
-function isDown(input: FrameInput): boolean {
+export function isDown(input: FrameInput): boolean {
   return (input.buttons & BTN.DOWN) !== 0 || input.sy >= STICK_DOWN
 }
 
@@ -49,8 +49,10 @@ function leaveGround(p: PlayerState, maxJumps: number): void {
 // Advances one frame of movement for a player. Mutates p (step calls this on a cloned state).
 // Order: horizontal control, jump/drop, gravity, integrate, ground/landing resolution.
 export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef, stage: Stage): void {
+  if (p.status === 'ledge') return // hanging: defense.ts owns position and velocity
   const st = def.stats
-  const canAct = p.hitstun <= 0
+  // Shielding and dodging players do not run, turn, jump or drop (they still slide to a stop).
+  const canAct = p.hitstun <= 0 && p.status !== 'shield' && p.status !== 'dodge'
   const dir = canAct ? horizontal(input) : 0
 
   // Horizontal.

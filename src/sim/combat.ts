@@ -1,5 +1,6 @@
 import type { CharacterDef, HitboxDef } from '../characters/types'
-import { fmul } from './fixed'
+import { breakShield } from './defense'
+import { FP, fmul } from './fixed'
 import { activeHitboxes } from './moves'
 import type { Stage } from './stage'
 import { cosFP, sinFP } from './trig'
@@ -41,7 +42,9 @@ function overlaps(ax: number, ay: number, aw: number, ah: number, bx: number, by
   return 2 * Math.abs(ax - bx) < aw + bw && 2 * Math.abs(ay - by) < ah + bh
 }
 
-interface Hit { attacker: PlayerState; target: PlayerState; hb: HitboxDef; kb: number }
+// shielded is read before any hit applies, so a shield broken this frame still absorbs every
+// hit of the frame (order-independent).
+interface Hit { attacker: PlayerState; target: PlayerState; hb: HitboxDef; kb: number; shielded: boolean }
 
 // Detects all hits from the pre-frame state, then applies them, so the result does not depend on
 // player order (a player hit this frame still lands its own active hitbox; knockback uses each
@@ -63,15 +66,18 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       const tcy = target.y - (ts.height >> 1)
       // First listed hitbox wins when several overlap (lower index = higher priority).
       const hb = boxes.find(b => overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
-      if (hb) hits.push({ attacker, target, hb, kb: knockback(target.percent, ts.weight, hb) })
+      if (hb) hits.push({ attacker, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield' })
     }
   }
   // Record hitIds before applying, so an attacker interrupted by a same-frame hit ends with empty
   // hitIds whatever the player order.
   for (const { attacker, target } of hits) attacker.hitIds.push(target.id)
-  for (const { attacker, target, hb, kb } of hits) {
-    if (target.status === 'shield') {
-      // Seam for Task 6: shield damage / shieldstun goes here. A shield takes no knockback.
+  for (const { attacker, target, hb, kb, shielded } of hits) {
+    if (shielded) {
+      // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of
+      // damage, and breaks (60-frame stun, see defense.ts) when it reaches 0.
+      target.shield -= hb.damage * FP
+      if (target.shield <= 0) breakShield(target)
       continue
     }
     target.percent += hb.damage
