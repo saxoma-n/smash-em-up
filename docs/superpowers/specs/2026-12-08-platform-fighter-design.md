@@ -2,7 +2,7 @@
 
 ## Intent
 A browser platform fighter where the roster is the owner and their friends. Up to 4 players, online, free to host (GitHub Pages + Firebase). Built for a friend group to play for fun, not a public product.
-
+ 
 ## Goals
 - Up to 4 players free-for-all, 1 stage, stocks-based, percent damage and knockback launching players off-stage.
 - Tight, responsive feel: frame-based moves with startup / active / endlag, hitboxes and hurtboxes, shield, dodge, jump, double jump, ledge grab.
