@@ -140,6 +140,7 @@ export function checkKOs(state: GameState, stage: Stage): void {
       const sp = stage.spawns[p.id % stage.spawns.length]
       p.x = sp.x
       p.y = sp.y
+      p.facing = sp.x < 0 ? 1 : -1 // face the stage centre, as createGame does
       p.jumpsLeft = 0
       p.status = 'fall'
       p.respawn = RESPAWN_FRAMES

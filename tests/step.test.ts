@@ -113,7 +113,7 @@ function replay(s0: GameState, log: FrameInput[][], from = 0, to = log.length) {
   return { s, sums }
 }
 
-const SEED = 17 // chosen for a match with several ledge grabs (4), not just one
+const SEED = 26 // chosen for a match with several ledge grabs (4), not just one
 const LONG = record(4, 2000, SEED)
 
 test('step does not mutate its input state', () => {

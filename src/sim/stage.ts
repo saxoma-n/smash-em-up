@@ -20,9 +20,10 @@ export const MAIN_STAGE: Stage = {
   ],
   blast: { left: f(-900), right: f(900), top: f(-700), bottom: f(600) },
   spawns: [
+    // Outer pair first, so a 2-player match starts mirrored.
     { x: f(-180), y: f(-260) },
+    { x: f(180), y: f(-260) },
     { x: f(-60), y: f(-260) },
     { x: f(60), y: f(-260) },
-    { x: f(180), y: f(-260) },
   ],
 }

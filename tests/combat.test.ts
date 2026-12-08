@@ -256,6 +256,12 @@ test('leaving the blast zone costs a stock, resets percent, respawns invulnerabl
   expect(p.status).toBe('fall'); expect(p.grounded).toBe(false); expect(p.onPlatform).toBe(-1)
   const sp = MAIN_STAGE.spawns[p.id]
   expect(p.x).toBe(sp.x); expect(p.y).toBe(sp.y)
+  expect(p.facing).toBe(sp.x < 0 ? 1 : -1) // reset to face the stage centre
+  // Same for a player KO'd facing away from the centre on the other spawn side.
+  const g2 = duel(); const q = g2.players[0]
+  q.facing = -1; q.x = MAIN_STAGE.blast.left - 1
+  checkKOs(g2, MAIN_STAGE)
+  expect(q.x).toBeLessThan(0); expect(q.facing).toBe(1)
   expect(g.over).toBe(false); expect(g.winner).toBeNull()
   // A second check while waiting does not cost another stock.
   checkKOs(g, MAIN_STAGE)

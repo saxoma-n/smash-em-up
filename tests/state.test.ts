@@ -24,9 +24,9 @@ test('players start airborne (falling) with spawns above the main platform', () 
 test('input constants', () => { expect(BTN.SHIELD).toBe(128); expect(NEUTRAL).toEqual({ buttons: 0, sx: 0, sy: 0 }) })
 test('checksum output is pinned (guards against accidental hash changes)', () => {
   // shield is zeroed so the pin (captured before shield started at shieldMax) still guards the hash.
-  // Re-pinned when ledgeCooldown joined the hashed fields.
+  // Re-pinned when ledgeCooldown joined the hashed fields and when the spawn order changed.
   const g = createGame(['bruiser','bruiser','bruiser'], 3, 42); g.players.forEach(p => { p.shield = 0 }); g.players[1].moveId = 'jab'; g.players[2].hitIds.push(0, 3); g.players[0].vx = -1234; g.winner = -1
-  expect(checksum(g)).toBe(2085486499)
+  expect(checksum(g)).toBe(1772281599)
 })
 test('changing any player field changes the checksum', () => {
   const g = createGame(['bruiser','bruiser'], 3, 1); const base = checksum(g)
@@ -45,4 +45,8 @@ test('createGame rejects an unknown character id', () => { expect(() => createGa
 test('checksum covers ledgeCooldown, which starts at 0', () => {
   const g = createGame(['bruiser','bruiser'], 3, 1); expect(g.players.every(p => p.ledgeCooldown === 0)).toBe(true)
   const c = cloneState(g); c.players[1].ledgeCooldown = 60; expect(checksum(c)).not.toBe(checksum(g))
+})
+test('2-player spawns are mirrored about the stage centre, each facing the centre', () => {
+  const [a, b] = createGame(['bruiser','bruiser'], 3, 1).players
+  expect(a.x).toBe(-b.x); expect(a.y).toBe(b.y); expect(a.facing).toBe(1); expect(b.facing).toBe(-1)
 })
