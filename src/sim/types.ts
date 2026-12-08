@@ -1,0 +1,42 @@
+import type { Rng } from './rng'
+
+// Input buttons packed into a bitfield.
+export const BTN = { LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, JUMP: 16, ATTACK: 32, SPECIAL: 64, SHIELD: 128 } as const
+
+// Stick values are -127..127, 0 = neutral.
+export interface FrameInput { buttons: number; sx: number; sy: number }
+export const NEUTRAL: FrameInput = Object.freeze({ buttons: 0, sx: 0, sy: 0 })
+
+export type Status = 'idle' | 'run' | 'jump' | 'fall' | 'attack' | 'hitstun' | 'shield' | 'dodge' | 'ledge' | 'dead'
+
+// All positions and velocities are fixed-point (256 units = 1 px). Plain data only.
+export interface PlayerState {
+  id: number
+  charId: string
+  x: number
+  y: number
+  vx: number
+  vy: number
+  facing: 1 | -1
+  grounded: boolean
+  onPlatform: number // platform id, -1 when airborne
+  jumpsLeft: number
+  status: Status
+  statusFrame: number
+  moveId: string | null
+  percent: number
+  stocks: number
+  hitstun: number
+  shield: number
+  invuln: number
+  respawn: number
+  hitIds: number[] // ids of players already hit by the current move use
+}
+
+export interface GameState {
+  frame: number
+  rng: Rng
+  players: PlayerState[]
+  winner: number | null // -1 = draw
+  over: boolean
+}
