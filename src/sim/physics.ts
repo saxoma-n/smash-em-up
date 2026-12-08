@@ -44,6 +44,8 @@ function leaveGround(p: PlayerState, maxJumps: number): void {
   p.onPlatform = -1
   // Leaving the ground without jumping forfeits the ground jump, keeps the air jumps.
   p.jumpsLeft = Math.min(p.jumpsLeft, maxJumps - 1)
+  // A shield only exists on the ground: sliding off an edge drops it (no airborne shield frame).
+  if (p.status === 'shield') { p.status = 'fall'; p.statusFrame = 0 }
 }
 
 // Advances one frame of movement for a player. Mutates p (step calls this on a cloned state).
@@ -53,7 +55,11 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   const st = def.stats
   // Shielding and dodging players do not run, turn, jump or drop (they still slide to a stop).
   const canAct = p.hitstun <= 0 && p.status !== 'shield' && p.status !== 'dodge'
-  const dir = canAct ? horizontal(input) : 0
+  // During a move: no jump or drop, and no run/turn/drift unless the move is movable.
+  const move = p.status === 'attack' && p.moveId !== null ? def.moves[p.moveId] : undefined
+  const attacking = p.status === 'attack'
+  const canJump = canAct && !attacking
+  const dir = canAct && (!attacking || move?.movable === true) ? horizontal(input) : 0
 
   // Horizontal.
   if (p.grounded) {
@@ -63,19 +69,19 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
     } else {
       p.vx = approach(p.vx, 0, st.friction)
     }
-  } else if (canAct) {
+  } else if (canAct && (!attacking || move?.movable === true)) {
     p.vx = approach(p.vx, dir * st.airSpeed, st.airAccel)
   }
 
   // Jump (rising edge only) and drop-through (DOWN rising edge on a soft platform).
   const jumpPressed = (input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0
   const downPressed = isDown(input) && !isDown(prev)
-  if (canAct && jumpPressed && p.jumpsLeft > 0) {
+  if (canJump && jumpPressed && p.jumpsLeft > 0) {
     p.vy = -(p.grounded ? st.jumpVel : st.doubleJumpVel)
     p.jumpsLeft--
     p.grounded = false
     p.onPlatform = -1
-  } else if (canAct && downPressed && p.grounded && platformById(stage, p.onPlatform)?.solid === false) {
+  } else if (canJump && downPressed && p.grounded && platformById(stage, p.onPlatform)?.solid === false) {
     leaveGround(p, st.maxJumps)
     p.y += 1 // start just below the top so the landing check does not catch it again
   }
@@ -117,6 +123,12 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
       p.grounded = true
       p.onPlatform = pl.id
       p.jumpsLeft = st.maxJumps
+      // Landing mid-aerial: skip ahead so exactly landingLag frames remain (never extending the
+      // move, never re-entering its active frames).
+      if (move?.landingLag !== undefined) {
+        const len = move.startup + move.active + move.endlag
+        p.statusFrame = Math.max(p.statusFrame, len - move.landingLag, move.startup + move.active)
+      }
     }
   }
 

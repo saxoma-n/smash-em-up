@@ -184,3 +184,58 @@ test('movement is deterministic and integer-only', () => {
   expect(a).toEqual(b)
   for (const v of [a.x, a.y, a.vx, a.vy]) expect(Number.isInteger(v)).toBe(true)
 })
+
+test('grounded non-movable attack: no run or turn, slides to a stop', () => {
+  const p = grounded(0, toFixed(-250))
+  run(p, inp(BTN.RIGHT), 20)
+  const vx0 = p.vx
+  expect(vx0).toBeGreaterThan(0)
+  p.status = 'attack'; p.moveId = 'jab'; p.statusFrame = 0
+  run(p, inp(BTN.LEFT), 1)
+  expect(p.facing).toBe(1); expect(p.vx).toBe(Math.max(vx0 - st.friction, 0))
+  run(p, inp(BTN.LEFT), 30)
+  expect(p.vx).toBe(0); expect(p.facing).toBe(1); expect(p.status).toBe('attack')
+  // Jump and drop-through are blocked while attacking too.
+  press(p, BTN.JUMP)
+  expect(p.grounded).toBe(true); expect(p.jumpsLeft).toBe(st.maxJumps)
+})
+
+test('airborne attack: movable aerial drifts, non-movable move does not; gravity still applies', () => {
+  const a = airborne(toFixed(-600), toFixed(-600))
+  a.status = 'attack'; a.moveId = 'nair'
+  expect(def.moves.nair.movable).toBe(true)
+  run(a, inp(BTN.RIGHT), 1)
+  expect(a.vx).toBe(st.airAccel); expect(a.vy).toBe(st.gravity)
+  const b = airborne(toFixed(-600), toFixed(-600))
+  b.status = 'attack'; b.moveId = 'special'
+  expect(def.moves.special.movable).toBeFalsy()
+  run(b, inp(BTN.RIGHT), 1)
+  expect(b.vx).toBe(0); expect(b.vy).toBe(st.gravity)
+  b.jumpsLeft = 1
+  press(b, BTN.JUMP) // no air jump out of a move
+  expect(b.jumpsLeft).toBe(1); expect(b.vy).toBe(2 * st.gravity)
+})
+
+test('landing during an aerial cuts the move to landingLag frames with no hitbox left', () => {
+  const nair = def.moves.nair
+  const len = nair.startup + nair.active + nair.endlag
+  const p = airborne(0, -toFixed(2))
+  p.vy = toFixed(4); p.status = 'attack'; p.moveId = 'nair'; p.statusFrame = nair.startup // active
+  run(p, NEUTRAL, 1)
+  expect(p.grounded).toBe(true); expect(p.status).toBe('attack')
+  expect(p.statusFrame).toBe(len - nair.landingLag!)
+  expect(p.statusFrame).toBeGreaterThanOrEqual(nair.startup + nair.active)
+  // Late in the move: landing never extends it.
+  const q = airborne(0, -toFixed(2))
+  q.vy = toFixed(4); q.status = 'attack'; q.moveId = 'nair'; q.statusFrame = len - 2
+  run(q, NEUTRAL, 1)
+  expect(q.statusFrame).toBe(len - 2)
+})
+
+test('sliding off the ground while shielding drops the shield status', () => {
+  const plat = BATTLEFIELD.platforms[2]
+  const p = grounded(2, plat.x2 - toFixed(1))
+  p.vx = st.runSpeed; p.status = 'shield'
+  applyMovement(p, inp(BTN.SHIELD), inp(BTN.SHIELD), def, BATTLEFIELD)
+  expect(p.grounded).toBe(false); expect(p.status).toBe('fall'); expect(p.statusFrame).toBe(0)
+})
