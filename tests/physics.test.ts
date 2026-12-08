@@ -294,3 +294,14 @@ test('walking the whole top of the slab stays grounded; fast falls onto the top 
     expect(q.grounded).toBe(true); expect(q.onPlatform).toBe(0); expect(q.y).toBe(main.y); expect(q.x).toBe(x)
   }
 })
+
+test('landing lag of a movable aerial: no run acceleration or turning on the ground', () => {
+  const nair = def.moves.nair
+  expect(nair.movable).toBe(true)
+  const p = airborne(0, -toFixed(2))
+  p.vy = toFixed(4); p.facing = 1; p.status = 'attack'; p.moveId = 'nair'; p.statusFrame = nair.startup
+  run(p, NEUTRAL, 1) // lands: landing lag starts
+  expect(p.grounded).toBe(true); expect(p.status).toBe('attack'); expect(p.vx).toBe(0)
+  run(p, inp(BTN.LEFT), nair.landingLag! - 1)
+  expect(p.vx).toBe(0); expect(p.facing).toBe(1); expect(p.status).toBe('attack')
+})

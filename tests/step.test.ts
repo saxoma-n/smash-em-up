@@ -28,7 +28,6 @@ function botInput(s: GameState, i: number, prev: FrameInput, r: (n: number) => n
   if (p.status === 'dead' || p.respawn > 0) return r(2) ? NEUTRAL : inp(r(256), r(255) - 127, r(255) - 127)
   const held = (b: number) => (prev.buttons & b) !== 0
   const tap = (b: number) => (held(b) ? 0 : b) // rising edge, released every other frame
-  if (r(25) === 0) return inp(r(256), r(255) - 127, r(255) - 127) // pure noise frame
   const toCentre = p.x < 0 ? 1 : -1
   if (p.status === 'ledge') {
     const k = r(30)
@@ -42,9 +41,11 @@ function botInput(s: GameState, i: number, prev: FrameInput, r: (n: number) => n
     // Hold toward the stage; air jump when falling, except when already beside the ledge at grab
     // height (the solid slab pushes a drifting body flush to its side, i.e. into the hang spot).
     const edgeX = toCentre > 0 ? main.x1 : main.x2
-    const atLedge = Math.abs(p.x - edgeX) < f(60) && p.y > main.y && p.y < main.y + f(80)
+    const atLedge = Math.abs(p.x - edgeX) < f(60) && p.y > main.y - f(40) && p.y < main.y + f(80)
     return inp(dirBtn(toCentre) | (p.vy > 0 && !atLedge && r(3) === 0 ? tap(BTN.JUMP) : 0))
   }
+  // Pure noise frame (not while hanging or recovering, where a stray attack ends the recovery).
+  if (r(25) === 0) return inp(r(256), r(255) - 127, r(255) - 127)
   let target = -1; let best = 0
   for (const q of s.players) {
     if (q.id === i || q.status === 'dead' || q.respawn > 0) continue
@@ -59,6 +60,9 @@ function botInput(s: GameState, i: number, prev: FrameInput, r: (n: number) => n
     const nearEdge = p.x < main.x1 + f(40) || p.x > main.x2 - f(40)
     const j = (t.y < p.y - f(40) && r(8) === 0) || r(60) === 0 ? tap(BTN.JUMP) : 0
     if (nearEdge && t.x * toward > p.x * toward && r(2) === 0) return inp(dirBtn(toCentre) | j)
+    // Sometimes walk off the edge (and keep going once started); the recovery then grabs the ledge.
+    const out = dirBtn(-toCentre)
+    if (nearEdge && p.grounded && (held(out) || r(12) === 0)) return inp(out)
     return inp(dirBtn(toward) | j)
   }
   // In range.
@@ -113,7 +117,7 @@ function replay(s0: GameState, log: FrameInput[][], from = 0, to = log.length) {
   return { s, sums }
 }
 
-const SEED = 26 // chosen for a match with several ledge grabs (4), not just one
+const SEED = 2 // chosen for a match with several ledge grabs (6), not just one
 const LONG = record(4, 2000, SEED)
 
 test('step does not mutate its input state', () => {

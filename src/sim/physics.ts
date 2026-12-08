@@ -55,11 +55,12 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   const st = def.stats
   // Shielding and dodging players do not run, turn, jump or drop (they still slide to a stop).
   const canAct = p.hitstun <= 0 && p.status !== 'shield' && p.status !== 'dodge'
-  // During a move: no jump or drop, and no run/turn/drift unless the move is movable.
+  // During a move: no jump or drop, and no run/turn/drift unless the move is movable; a movable
+  // (aerial) move only drifts in the air, so its landing lag on the ground cannot run or turn.
   const move = p.status === 'attack' && p.moveId !== null ? def.moves[p.moveId] : undefined
   const attacking = p.status === 'attack'
   const canJump = canAct && !attacking
-  const dir = canAct && (!attacking || move?.movable === true) ? horizontal(input) : 0
+  const dir = canAct && (!attacking || (move?.movable === true && !p.grounded)) ? horizontal(input) : 0
 
   // Horizontal.
   if (p.grounded) {
