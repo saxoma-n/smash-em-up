@@ -1,0 +1,148 @@
+import type { CharacterDef, HitboxDef } from '../characters/types'
+import { fmul } from './fixed'
+import { activeHitboxes } from './moves'
+import type { Stage } from './stage'
+import { cosFP, sinFP } from './trig'
+import type { GameState, PlayerState } from './types'
+
+// Combat: hit detection, knockback, hitstun, stocks and match end.
+//
+// Geometry. p.x/p.y is the player's FEET (physics.ts sets p.y = platform top on landing), so the
+// body centre is (x, y - height/2) and the hurtbox is a width x height rectangle around it.
+// Hitbox x/y are the box centre offset from the attacker's body centre, facing right; x is
+// mirrored by facing. Overlap is strict AABB on integers (boxes that only touch do not hit).
+//
+// Angles. Degrees, facing right, counter-clockwise: 0 = straight forward, 90 = straight up.
+// y grows downward, so vy = -kb*sin(angle). Facing left mirrors the angle (vx negated).
+
+export const RESPAWN_FRAMES = 60 // frames a KO'd player waits off-play before reappearing
+export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
+
+// Launch speed (fixed-point px/frame) for a target at `percent` (before this hit's damage).
+// baseKb at 0%, plus kbGrowth per 100% at weight 100; weight divides only the growth term, so
+// heavier fighters fly less at high percent and the result is never below baseKb.
+export function knockback(percent: number, weight: number, hb: HitboxDef): number {
+  return hb.baseKb + Math.floor((hb.kbGrowth * percent) / weight)
+}
+
+// Hitstun grows with launch strength: the hitbox's base frames plus 1 frame per 0.5 px/frame
+// of knockback above baseKb, so strong late hits keep the target helpless for longer.
+function hitstunFor(hb: HitboxDef, kb: number): number {
+  return hb.hitstun + Math.floor((kb - hb.baseKb) / 128)
+}
+
+// Players that are not in play this frame: eliminated, or waiting to respawn.
+function outOfPlay(p: PlayerState): boolean {
+  return p.status === 'dead' || p.respawn > 0
+}
+
+// Strict overlap of two boxes given as centre and full size (doubled to stay integer).
+function overlaps(ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): boolean {
+  return 2 * Math.abs(ax - bx) < aw + bw && 2 * Math.abs(ay - by) < ah + bh
+}
+
+interface Hit { attacker: PlayerState; target: PlayerState; hb: HitboxDef; kb: number }
+
+// Detects all hits from the pre-frame state, then applies them, so the result does not depend on
+// player order (a player hit this frame still lands its own active hitbox; knockback uses each
+// target's percent from before this frame). Each attacker hits a given target at most once per
+// move use (hitIds; cleared by moves.ts when the move ends). If several attackers hit one target
+// on the same frame, all damage is added and the highest attacker index sets the launch.
+export function resolveHits(state: GameState, defs: Record<string, CharacterDef>): void {
+  const hits: Hit[] = []
+  for (const attacker of state.players) {
+    if (outOfPlay(attacker)) continue
+    const adef = defs[attacker.charId]
+    const boxes = activeHitboxes(attacker, adef)
+    if (boxes.length === 0) continue
+    const acy = attacker.y - (adef.stats.height >> 1)
+    for (const target of state.players) {
+      if (target === attacker || outOfPlay(target) || target.invuln > 0) continue
+      if (attacker.hitIds.includes(target.id)) continue
+      const ts = defs[target.charId].stats
+      const tcy = target.y - (ts.height >> 1)
+      // First listed hitbox wins when several overlap (lower index = higher priority).
+      const hb = boxes.find(b => overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
+      if (hb) hits.push({ attacker, target, hb, kb: knockback(target.percent, ts.weight, hb) })
+    }
+  }
+  // Record hitIds before applying, so an attacker interrupted by a same-frame hit ends with empty
+  // hitIds whatever the player order.
+  for (const { attacker, target } of hits) attacker.hitIds.push(target.id)
+  for (const { attacker, target, hb, kb } of hits) {
+    if (target.status === 'shield') {
+      // Seam for Task 6: shield damage / shieldstun goes here. A shield takes no knockback.
+      continue
+    }
+    target.percent += hb.damage
+    target.vx = attacker.facing * fmul(kb, cosFP(hb.angle))
+    target.vy = -fmul(kb, sinFP(hb.angle))
+    // Launching must leave the ground, or physics would glue the target back to the platform.
+    target.grounded = false
+    target.onPlatform = -1
+    target.hitstun = hitstunFor(hb, kb)
+    target.status = 'hitstun'
+    target.statusFrame = 0
+    target.moveId = null // a hit interrupts the target's own move
+    target.hitIds = []
+  }
+}
+
+// Per-frame countdowns (step calls this once per player per frame).
+export function tickTimers(p: PlayerState): void {
+  if (p.hitstun > 0) {
+    p.hitstun--
+    if (p.hitstun === 0 && p.status === 'hitstun') {
+      p.status = p.grounded ? 'idle' : 'fall'
+      p.statusFrame = 0
+    }
+  }
+  if (p.invuln > 0) p.invuln--
+  if (p.respawn > 0) {
+    p.respawn--
+    if (p.respawn === 0) p.invuln = RESPAWN_INVULN
+  }
+}
+
+function outsideBlast(p: PlayerState, stage: Stage): boolean {
+  const b = stage.blast
+  return p.x < b.left || p.x > b.right || p.y < b.top || p.y > b.bottom
+}
+
+// KOs players whose feet are outside the blast zone, then decides the match.
+// A KO'd player with stocks left is parked at its own spawn point (stage.spawns[id]) with zero
+// velocity and waits RESPAWN_FRAMES (counted down by tickTimers; step must not move a player
+// while respawn > 0), then gets RESPAWN_INVULN frames of invulnerability. With no stocks left
+// the status becomes 'dead'. Players waiting to respawn still count as alive.
+export function checkKOs(state: GameState, stage: Stage): void {
+  for (const p of state.players) {
+    if (outOfPlay(p) || !outsideBlast(p, stage)) continue
+    p.stocks--
+    p.percent = 0
+    p.vx = 0
+    p.vy = 0
+    p.hitstun = 0
+    p.invuln = 0
+    p.moveId = null
+    p.hitIds = []
+    p.statusFrame = 0
+    p.grounded = false
+    p.onPlatform = -1
+    if (p.stocks > 0) {
+      const sp = stage.spawns[p.id % stage.spawns.length]
+      p.x = sp.x
+      p.y = sp.y
+      p.jumpsLeft = 0
+      p.status = 'fall'
+      p.respawn = RESPAWN_FRAMES
+    } else {
+      p.status = 'dead'
+    }
+  }
+  if (state.over) return
+  const alive = state.players.filter(p => p.status !== 'dead')
+  if (alive.length <= 1) {
+    state.over = true
+    state.winner = alive.length === 1 ? alive[0].id : -1
+  }
+}
