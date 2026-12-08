@@ -1,6 +1,12 @@
 import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
+import { MOVE_IDS, type CharacterDef } from '../src/characters/types'
+import { checkKOs, resolveHits } from '../src/sim/combat'
+import { applyDefense } from '../src/sim/defense'
+import { toFixed } from '../src/sim/fixed'
 import { activeHitboxes, advanceMove, selectMove, startMove } from '../src/sim/moves'
+import { applyMovement } from '../src/sim/physics'
+import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type PlayerState } from '../src/sim/types'
 
@@ -153,4 +159,148 @@ test('every bruiser move has startup>=1, active>=1, endlag>=0 and hitbox windows
     expect(maxOf('smash', 'damage'), id).toBeGreaterThan(maxOf(id, 'damage'))
     expect(maxOf('smash', 'kbGrowth'), id).toBeGreaterThan(maxOf(id, 'kbGrowth'))
   }
+})
+
+// Bruiser with every MOVE_IDS entry present (jab data), so selection is seen without fallbacks.
+const ALL: CharacterDef = { ...def, moves: Object.fromEntries(MOVE_IDS.map(id => [id, def.moves.jab])) }
+
+test('grounded vertical: flick picks usmash/dsmash, held picks utilt/dtilt', () => {
+  const p = player()
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.UP), NEUTRAL, ALL)).toBe('usmash'); expect(selectMove(p, inp(BTN.ATTACK | BTN.UP), inp(BTN.UP), ALL)).toBe('utilt')
+  expect(selectMove(p, inp(BTN.ATTACK, 0, 127), inp(0, 0, 30), ALL)).toBe('dsmash'); expect(selectMove(p, inp(BTN.ATTACK, 0, 80), inp(0, 0, 80), ALL)).toBe('dtilt')
+  expect(selectMove(p, inp(BTN.ATTACK, 0, -127), inp(0, 0, -127), ALL)).toBe('utilt') // full tilt already there
+  expect(selectMove(p, inp(BTN.ATTACK), NEUTRAL, ALL)).toBe('jab')
+})
+
+test('dash attack only at full run speed with the stick held forward; flick is still fsmash', () => {
+  const p = player(); p.status = 'run'; p.vx = def.stats.runSpeed
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.RIGHT), inp(BTN.RIGHT), ALL)).toBe('dashattack')
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.RIGHT), NEUTRAL, ALL)).toBe('fsmash')
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.LEFT), inp(BTN.LEFT), ALL)).toBe('ftilt') // stick away from facing
+  p.vx = def.stats.runSpeed - 1
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.RIGHT), inp(BTN.RIGHT), ALL)).toBe('ftilt')
+  // Facing left at full speed left.
+  const q = player(); q.status = 'run'; q.facing = -1; q.vx = -def.stats.runSpeed
+  expect(selectMove(q, inp(BTN.ATTACK | BTN.LEFT), inp(BTN.LEFT), ALL)).toBe('dashattack')
+  // Not running (idle at full speed cannot happen, but status gates it).
+  const r = player(); r.vx = def.stats.runSpeed
+  expect(selectMove(r, inp(BTN.ATTACK | BTN.RIGHT), inp(BTN.RIGHT), ALL)).toBe('ftilt')
+})
+
+test('airborne direction relative to facing picks fair/bair/uair/dair/nair; keyboard diagonals are vertical', () => {
+  const p = player(false)
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.RIGHT), NEUTRAL, ALL)).toBe('fair')
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.LEFT), NEUTRAL, ALL)).toBe('bair')
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.UP), NEUTRAL, ALL)).toBe('uair')
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.DOWN), NEUTRAL, ALL)).toBe('dair')
+  expect(selectMove(p, inp(BTN.ATTACK), NEUTRAL, ALL)).toBe('nair')
+  expect(selectMove(p, inp(BTN.ATTACK, 90, -127), NEUTRAL, ALL)).toBe('uair')
+  p.facing = -1
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.LEFT), NEUTRAL, ALL)).toBe('fair')
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.RIGHT), NEUTRAL, ALL)).toBe('bair')
+})
+
+test('SPECIAL + direction picks nspecial/sspecial/uspecial/dspecial; sspecial turns to the stick in the air', () => {
+  for (const grounded of [true, false]) {
+    const p = player(grounded)
+    expect(selectMove(p, inp(BTN.SPECIAL), NEUTRAL, ALL)).toBe('nspecial')
+    expect(selectMove(p, inp(BTN.SPECIAL | BTN.LEFT), NEUTRAL, ALL)).toBe('sspecial')
+    expect(selectMove(p, inp(BTN.SPECIAL, 127, 0), NEUTRAL, ALL)).toBe('sspecial')
+    expect(selectMove(p, inp(BTN.SPECIAL | BTN.UP), NEUTRAL, ALL)).toBe('uspecial')
+    expect(selectMove(p, inp(BTN.SPECIAL | BTN.DOWN), NEUTRAL, ALL)).toBe('dspecial')
+    // ATTACK still beats SPECIAL.
+    expect(selectMove(p, inp(BTN.ATTACK | BTN.SPECIAL | BTN.UP), NEUTRAL, ALL)).toBe(grounded ? 'usmash' : 'uair')
+  }
+  const air = player(false)
+  startMove(air, 'sspecial', inp(BTN.SPECIAL | BTN.LEFT)); expect(air.facing).toBe(-1)
+  const ground = player()
+  startMove(ground, 'sspecial', inp(BTN.SPECIAL | BTN.LEFT)); expect(ground.facing).toBe(-1)
+  const fs = player()
+  startMove(fs, 'fsmash', inp(BTN.ATTACK | BTN.LEFT)); expect(fs.facing).toBe(-1)
+  const fa = player(false)
+  startMove(fa, 'bair', inp(BTN.ATTACK | BTN.LEFT)); expect(fa.facing).toBe(1) // aerials never turn
+})
+
+test('bruiser keeps its old moves for every new input via fallbacks', () => {
+  const p = player()
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.UP), NEUTRAL)).toBe('utilt')
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.DOWN), NEUTRAL)).toBe('dtilt')
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.RIGHT), NEUTRAL)).toBe('smash')
+  const run = player(); run.status = 'run'; run.vx = def.stats.runSpeed
+  expect(selectMove(run, inp(BTN.ATTACK | BTN.RIGHT), inp(BTN.RIGHT))).toBe('ftilt')
+  const air = player(false)
+  expect(selectMove(air, inp(BTN.ATTACK | BTN.LEFT), NEUTRAL)).toBe('nair')
+  expect(selectMove(air, inp(BTN.ATTACK | BTN.UP), NEUTRAL)).toBe('nair')
+  expect(selectMove(air, inp(BTN.ATTACK | BTN.DOWN), NEUTRAL)).toBe('nair')
+  for (const q of [player(), player(false)]) {
+    for (const b of [0, BTN.LEFT, BTN.RIGHT, BTN.UP, BTN.DOWN]) expect(selectMove(q, inp(BTN.SPECIAL | b), NEUTRAL)).toBe('special')
+  }
+  // Bruiser has no uspecial, so its up+SPECIAL never sets or checks the once-per-airtime flag.
+  air.upSpecialUsed = 1
+  expect(selectMove(air, inp(BTN.SPECIAL | BTN.UP), NEUTRAL)).toBe('special')
+  const s = player(false); startMove(s, 'special', inp(BTN.SPECIAL | BTN.UP)); expect(s.upSpecialUsed).toBe(0)
+})
+
+test('a character with neither the move nor a fallback selects nothing', () => {
+  const p = player()
+  expect(selectMove(p, inp(BTN.ATTACK), NEUTRAL, { ...def, moves: {} })).toBeNull()
+  expect(selectMove(p, inp(BTN.SPECIAL | BTN.UP), NEUTRAL, { ...def, moves: {} })).toBeNull()
+  // fsmash falls back to ftilt when smash is also missing.
+  expect(selectMove(p, inp(BTN.ATTACK | BTN.RIGHT), NEUTRAL, { ...def, moves: { ftilt: def.moves.ftilt } })).toBe('ftilt')
+})
+
+test('up special is once per airtime: re-armed by landing, ledge grab and respawn, not by a hit', () => {
+  const f = toFixed
+  const used = () => { const q = player(false); startMove(q, 'uspecial', inp(BTN.SPECIAL | BTN.UP)); return q }
+  const p = used()
+  expect(p.upSpecialUsed).toBe(1)
+  p.status = 'fall'; p.moveId = null
+  expect(selectMove(p, inp(BTN.SPECIAL | BTN.UP), NEUTRAL, ALL)).toBeNull()
+  expect(selectMove(p, inp(BTN.SPECIAL), NEUTRAL, ALL)).toBe('nspecial') // only up special is spent
+
+  // Landing on the solid main platform, idle fall.
+  p.x = 0; p.y = -f(1); p.vy = 512
+  applyMovement(p, NEUTRAL, NEUTRAL, ALL, MAIN_STAGE)
+  expect(p.grounded).toBe(true); expect(p.upSpecialUsed).toBe(0)
+  expect(selectMove(p, inp(BTN.SPECIAL | BTN.UP), NEUTRAL, ALL)).toBe('uspecial')
+
+  // Landing mid-move through the onLand switch, and through landing lag, on a soft platform.
+  const soft = MAIN_STAGE.platforms.find(pl => !pl.solid)!
+  const landDef: CharacterDef = { ...ALL, moves: { ...ALL.moves, uspecial: { ...def.moves.jab, onLand: 'jab' }, fair: { ...def.moves.jab, landingLag: 3 } } }
+  for (const [id, sx] of [['uspecial', soft.x1 + f(10)], ['fair', 0]] as const) {
+    const q = used(); q.moveId = id
+    q.x = sx; q.y = (id === 'fair' ? 0 : soft.y) - f(1); q.vy = 512
+    applyMovement(q, NEUTRAL, NEUTRAL, landDef, MAIN_STAGE)
+    expect(q.grounded, id).toBe(true); expect(q.upSpecialUsed, id).toBe(0)
+  }
+  // Rising past a soft platform is not a landing.
+  const r = used(); r.status = 'fall'; r.moveId = null; r.x = soft.x1 + f(10); r.y = soft.y + f(1); r.vy = -512
+  applyMovement(r, NEUTRAL, NEUTRAL, ALL, MAIN_STAGE)
+  expect(r.grounded).toBe(false); expect(r.upSpecialUsed).toBe(1)
+
+  // Ledge grab.
+  const g = createGame(['bruiser', 'bruiser'], 3, 1)
+  const main = MAIN_STAGE.platforms[0]
+  const l = g.players[0]
+  l.x = main.x1 - (def.stats.width >> 1) - f(10); l.y = main.y + def.stats.height - f(10)
+  l.grounded = false; l.onPlatform = -1; l.vx = 0; l.vy = 512; l.status = 'fall'; l.upSpecialUsed = 1
+  applyDefense(l, inp(BTN.RIGHT), NEUTRAL, def, MAIN_STAGE, g.players)
+  expect(l.status).toBe('ledge'); expect(l.upSpecialUsed).toBe(0)
+
+  // Respawn after a KO.
+  const k = createGame(['bruiser', 'bruiser'], 3, 1)
+  const ko = k.players[0]; ko.x = MAIN_STAGE.blast.right + 1; ko.upSpecialUsed = 1
+  checkKOs(k, MAIN_STAGE)
+  expect(ko.stocks).toBe(2); expect(ko.upSpecialUsed).toBe(0)
+
+  // Being hit does not re-arm it.
+  const h = createGame(['bruiser', 'bruiser'], 3, 1)
+  const [a, t] = h.players
+  a.x = 0; t.x = f(26)
+  for (const q of h.players) { q.y = 0; q.grounded = true; q.onPlatform = 0; q.status = 'idle' }
+  a.facing = 1; t.facing = -1; t.upSpecialUsed = 1
+  startMove(a, 'jab', NEUTRAL)
+  for (let i = 0; i < def.moves.jab.startup; i++) advanceMove(a, def)
+  resolveHits(h, CHARACTERS)
+  expect(t.percent).toBeGreaterThan(0); expect(t.upSpecialUsed).toBe(1)
 })

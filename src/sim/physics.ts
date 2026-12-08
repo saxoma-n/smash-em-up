@@ -132,6 +132,7 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
       p.grounded = true
       p.onPlatform = pl.id
       p.jumpsLeft = st.maxJumps
+      p.upSpecialUsed = 0
       // Landing mid-move with onLand switches moves (fresh hitIds, so it can hit the same targets).
       if (move?.onLand !== undefined) {
         p.moveId = move.onLand

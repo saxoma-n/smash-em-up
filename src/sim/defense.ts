@@ -152,6 +152,7 @@ export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput
       p.onPlatform = -1
       p.facing = l.side
       p.jumpsLeft = st.maxJumps
+      p.upSpecialUsed = 0
       setStatus(p, 'ledge')
       p.invuln = Math.max(p.invuln, 1)
       break

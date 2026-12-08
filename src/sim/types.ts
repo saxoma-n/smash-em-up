@@ -32,6 +32,7 @@ export interface PlayerState {
   respawn: number
   hitIds: number[] // hitKey(target, group) of hits already landed by the current move use
   ledgeCooldown: number // frames left before this player may grab a ledge again
+  upSpecialUsed: number // 1 after starting uspecial, until landing, ledge grab or respawn (once per airtime)
 }
 
 // A projectile in flight. x/y is the box centre (fixed-point); kind indexes the owner's

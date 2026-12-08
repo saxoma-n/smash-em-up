@@ -1,3 +1,4 @@
+import { CHARACTERS } from '../characters'
 import type { CharacterDef, HitboxDef, MotionKey, MoveDef } from '../characters/types'
 import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 
@@ -10,7 +11,7 @@ import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 // (inclusive). When advanceMove reaches startup+active+endlag the move is over.
 
 const STICK_DEADZONE = 24 // below this on both axes the stick is neutral
-const STICK_FLICK = 100 // |sx| past this, from at or below it the frame before, is a smash flick
+const STICK_FLICK = 100 // |sx| or |sy| past this, from at or below it the frame before, is a smash flick
 const STICK_MAX = 127
 
 // Statuses from which a new move may start. Not attack, so a running move (startup, active
@@ -31,36 +32,59 @@ const stickY = (i: FrameInput) => axis(i, BTN.UP, BTN.DOWN, i.sy) // +y = down
 const pressed = (input: FrameInput, prev: FrameInput, btn: number) =>
   (input.buttons & btn) !== 0 && (prev.buttons & btn) === 0
 
+// Moves tried in order when a character lacks the selected id (first present wins, else none).
+// They keep bruiser, which has only jab/ftilt/utilt/dtilt/smash/nair/fair/special, unchanged.
+const FALLBACKS: Record<string, string[]> = {
+  fsmash: ['smash', 'ftilt'], usmash: ['utilt'], dsmash: ['dtilt'], dashattack: ['ftilt'],
+  bair: ['nair'], uair: ['nair'], dair: ['nair'],
+  nspecial: ['special'], sspecial: ['special'], uspecial: ['special'], dspecial: ['special'],
+}
+function resolve(id: string, def: CharacterDef): string | null {
+  if (def.moves[id]) return id
+  return FALLBACKS[id]?.find(f => def.moves[f] !== undefined) ?? null
+}
+
+const flicked = (now: number, before: number) => Math.abs(now) > STICK_FLICK && Math.abs(before) <= STICK_FLICK
+
 // Picks the move to start this frame, or null. Pure: does not touch p.
 // ATTACK wins over SPECIAL when both are pressed on the same frame.
-export function selectMove(p: PlayerState, input: FrameInput, prev: FrameInput): string | null {
+export function selectMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef = CHARACTERS[p.charId]): string | null {
   if (!ACTIONABLE.includes(p.status) || p.hitstun > 0) return null
+  const sx = stickX(input)
+  const sy = stickY(input)
+  const ax = Math.abs(sx)
+  const ay = Math.abs(sy)
+  const vertical = ay > ax && ay >= STICK_DEADZONE
+  const horizontal = !vertical && ax >= STICK_DEADZONE
   if (pressed(input, prev, BTN.ATTACK)) {
-    const sx = stickX(input)
-    const sy = stickY(input)
-    const ax = Math.abs(sx)
-    const ay = Math.abs(sy)
-    const vertical = ay > ax && ay >= STICK_DEADZONE
-    const horizontal = !vertical && ax >= STICK_DEADZONE
-    if (!p.grounded) return horizontal && Math.sign(sx) === p.facing ? 'fair' : 'nair'
-    if (vertical) return sy < 0 ? 'utilt' : 'dtilt'
-    if (horizontal) return ax > STICK_FLICK && Math.abs(stickX(prev)) <= STICK_FLICK ? 'smash' : 'ftilt'
-    return 'jab'
+    let id: string
+    if (!p.grounded) id = vertical ? (sy < 0 ? 'uair' : 'dair') : horizontal ? (Math.sign(sx) === p.facing ? 'fair' : 'bair') : 'nair'
+    else if (vertical) id = (flicked(sy, stickY(prev)) ? (sy < 0 ? 'usmash' : 'dsmash') : (sy < 0 ? 'utilt' : 'dtilt'))
+    else if (horizontal) {
+      if (flicked(sx, stickX(prev))) id = 'fsmash'
+      else if (p.status === 'run' && Math.abs(p.vx) >= def.stats.runSpeed && Math.sign(sx) === p.facing) id = 'dashattack'
+      else id = 'ftilt'
+    } else id = 'jab'
+    return resolve(id, def)
   }
-  if (pressed(input, prev, BTN.SPECIAL)) return 'special'
+  if (pressed(input, prev, BTN.SPECIAL)) {
+    const id = resolve(vertical ? (sy < 0 ? 'uspecial' : 'dspecial') : horizontal ? 'sspecial' : 'nspecial', def)
+    return id === 'uspecial' && p.upSpecialUsed === 1 ? null : id // once per airtime
+  }
   return null
 }
 
-// Enters a move selected by selectMove. Grounded forward moves turn to face the stick.
+// Enters a move selected by selectMove. Grounded forward moves and side special (ground or air)
+// turn to face the stick. Starting uspecial spends it until landing, ledge grab or respawn.
 export function startMove(p: PlayerState, moveId: string, input: FrameInput): void {
   p.status = 'attack'
   p.statusFrame = 0
   p.moveId = moveId
   p.hitIds = []
+  if (moveId === 'uspecial') p.upSpecialUsed = 1
   const sx = stickX(input)
-  if (p.grounded && (moveId === 'ftilt' || moveId === 'smash') && Math.abs(sx) >= STICK_DEADZONE) {
-    p.facing = sx > 0 ? 1 : -1
-  }
+  const turns = moveId === 'sspecial' || (p.grounded && (moveId === 'ftilt' || moveId === 'smash' || moveId === 'fsmash'))
+  if (turns && Math.abs(sx) >= STICK_DEADZONE) p.facing = sx > 0 ? 1 : -1
 }
 
 function moveLength(def: CharacterDef, moveId: string): number {

@@ -74,6 +74,9 @@ export interface MoveDef {
   onLand?: string // landing mid-move switches to this move (instead of landingLag)
 }
 
+// Move ids selectMove can pick (moves.ts maps missing ones to fallbacks, e.g. fsmash -> smash -> ftilt).
+export const MOVE_IDS = ['jab', 'ftilt', 'utilt', 'dtilt', 'dashattack', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair', 'nspecial', 'sspecial', 'uspecial', 'dspecial'] as const
+
 export interface CharacterDef {
   id: string
   name: string
