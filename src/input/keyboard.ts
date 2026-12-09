@@ -8,6 +8,9 @@ export const KEY_LAYOUTS: readonly [Layout, Layout] = [
   { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Enter', attack: 'Comma', special: 'Period', shield: 'Slash' },
 ]
 
+// Page-level keys (not player input): hitbox overlay, training dummy reset, dummy shield toggle.
+export const UI_KEYS = { debug: 'F3', reset: 'KeyR', dummyShield: 'KeyT' } as const
+
 export const GAME_KEYS: ReadonlySet<string> = new Set(KEY_LAYOUTS.flatMap(l => Object.values(l)))
 
 const FULL = 127

@@ -13,7 +13,11 @@ npm run build    # type-check + production build into dist/
 
 ## Controls
 
-Add `?players=2|3|4` to the URL to choose the player count (default 2).
+The page opens in **training mode**: P1 plays Gecko on the keyboard against a Bruiser dummy that stands still. KOs cost no stocks, and the HUD shows the last hit's move and damage. The full controls and move list are printed under the game.
+
+Training keys: `R` resets the dummy, `T` toggles the dummy's shield, `F3` shows hitboxes.
+
+Add `?players=2|3|4` to the URL for local versus instead (all Bruiser, 3 stocks).
 
 | Action  | P1    | P2    |
 |---------|-------|-------|
@@ -24,7 +28,7 @@ Add `?players=2|3|4` to the URL to choose the player count (default 2).
 | Special | G     | . (period) |
 | Shield  | H     | / (slash) |
 
-Other keys: `F3` toggles the debug hitbox overlay, `R` restarts after a match ends.
+Other keys: `F3` toggles the debug hitbox overlay; in versus, `R` restarts after a match ends.
 
 Gamepads fill the slots after the keyboard players (P1 and P2 are always keyboard), so use `?players=3` or `?players=4` to play with pads. Standard mapping: stick or d-pad to move, A attack, B special, X or Y jump, bumpers or triggers shield.
 
