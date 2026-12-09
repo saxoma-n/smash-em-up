@@ -157,4 +157,7 @@ test('validation rejects unsorted motion frames and an onLand naming a missing m
   expect(() => validateCharacters(withMove(base(undefined, { onLand: 'nope' })))).toThrow(/onLand/)
   expect(() => validateCharacters(withMove(base([{ frame: -1 }])))).toThrow(/motion/)
   expect(() => validateCharacters(withMove(base([{ frame: 1.5 }])))).toThrow(/motion/)
+  expect(() => validateCharacters(withMove(base(undefined, { chargeFrame: 5 })))).toThrow(/chargeFrame/) // startup is 5
+  expect(() => validateCharacters(withMove(base(undefined, { chargeFrame: -1 })))).toThrow(/chargeFrame/)
+  expect(() => validateCharacters(withMove(base(undefined, { chargeFrame: 2 })))).not.toThrow()
 })

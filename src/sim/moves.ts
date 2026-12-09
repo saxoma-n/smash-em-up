@@ -1,6 +1,6 @@
 import { CHARACTERS } from '../characters'
 import type { CharacterDef, HitboxDef, MotionKey, MoveDef } from '../characters/types'
-import { BTN, type FrameInput, type PlayerState, type Status } from './types'
+import { BTN, NEUTRAL, type FrameInput, type PlayerState, type Status } from './types'
 
 // Move state machine.
 //
@@ -13,6 +13,7 @@ import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 const STICK_DEADZONE = 24 // below this on both axes the stick is neutral
 const STICK_FLICK = 100 // |sx| or |sy| past this, from at or below it the frame before, is a smash flick
 const STICK_MAX = 127
+export const CHARGE_MAX = 60 // frames a smash can charge; full charge = x1.4 damage and base knockback
 
 // Statuses from which a new move may start. Not attack, so a running move (startup, active
 // or endlag) can never be interrupted by another.
@@ -97,6 +98,7 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput): vo
   p.statusFrame = 0
   p.moveId = moveId
   p.hitIds = []
+  p.charge = 0
   if (moveId === 'uspecial') p.upSpecialUsed = 1
   const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
   const sx = cx !== 0 && p.grounded && (moveId === 'fsmash' || moveId === 'smash') ? cx * STICK_MAX : stickX(input)
@@ -112,8 +114,15 @@ function moveLength(def: CharacterDef, moveId: string): number {
 
 // Advances a running move by one frame and ends it after startup+active+endlag frames.
 // Ending returns to idle (grounded) or fall (airborne) and clears hitIds.
-export function advanceMove(p: PlayerState, def: CharacterDef): void {
+// input is this frame's: holding ATTACK or any right-stick direction at a move's chargeFrame
+// charges it (statusFrame stays put) until release or CHARGE_MAX.
+export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput = NEUTRAL): void {
   if (p.status !== 'attack' || p.moveId === null) return
+  const cf = def.moves[p.moveId]?.chargeFrame
+  if (cf === p.statusFrame && p.charge < CHARGE_MAX && (input.buttons & (BTN.ATTACK | C_ANY)) !== 0) {
+    p.charge++
+    return
+  }
   p.statusFrame++
   if (p.statusFrame >= moveLength(def, p.moveId)) {
     p.status = p.grounded ? 'idle' : 'fall'

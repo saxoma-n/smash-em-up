@@ -36,9 +36,9 @@ export function controlsHtml(): string {
     row(n.ftilt, `hold ${L} or ${R}, then ${A}`),
     row(n.utilt, `hold ${U}, then ${A}`),
     row(n.dtilt, `hold ${D}, then ${A}`),
-    row(n.fsmash, `${CL} or ${CR}`),
-    row(n.usmash, `${CU}`),
-    row(n.dsmash, `${CD} (hits both sides)`),
+    row(n.fsmash, `${CL} or ${CR} (tap to fire, hold to charge)`),
+    row(n.usmash, `${CU} (tap or hold)`),
+    row(n.dsmash, `${CD} (tap or hold; hits both sides)`),
     row(n.dashattack, `${A} while running at full speed`),
   ]
   const air = [

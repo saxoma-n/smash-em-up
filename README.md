@@ -1,6 +1,6 @@
 # smash-em-up
 
-An original browser platform fighter for 2-4 players on one stage, stocks-based, with percent damage and knockback. Local play (keyboard and gamepad) works now; online play is planned. Built with TypeScript, Vite and Canvas 2D, with a deterministic simulation.
+An original browser platform fighter for 2-4 players on one stage, stocks-based, with percent damage and knockback. Training mode (one keyboard player against a dummy) works now; online play is planned. Built with TypeScript, Vite and Canvas 2D, with a deterministic simulation.
 
 ## Develop
 

@@ -1,7 +1,7 @@
 import type { CharacterDef, HitStats } from '../characters/types'
 import { breakShield } from './defense'
 import { FP, fmul } from './fixed'
-import { activeHitboxes } from './moves'
+import { activeHitboxes, CHARGE_MAX } from './moves'
 import { projectileDef } from './projectiles'
 import type { Stage } from './stage'
 import { cosFP, sinFP } from './trig'
@@ -34,6 +34,13 @@ export function knockback(percent: number, weight: number, hb: HitStats): number
 // of knockback above baseKb, so strong late hits keep the target helpless for longer.
 function hitstunFor(hb: HitStats, kb: number): number {
   return hb.hitstun + Math.floor((kb - hb.baseKb) / 128)
+}
+
+// A charged smash's hit: damage and base knockback x(1 + 0.4 * charge / CHARGE_MAX), in 1/256 steps.
+function charged(hb: HitStats, charge: number): HitStats {
+  if (charge <= 0) return hb
+  const factor = FP + Math.floor((charge * 102) / CHARGE_MAX) // 358/256 ~ 1.4 at full charge
+  return { ...hb, damage: Math.floor((hb.damage * factor) / FP), baseKb: fmul(hb.baseKb, factor) }
 }
 
 // Players that are not in play this frame: eliminated, or waiting to respawn.
@@ -81,11 +88,12 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       const ts = defs[target.charId].stats
       const tcy = target.y - (ts.height >> 1)
       // First listed hitbox whose group has not hit this target wins (lower index = higher priority).
-      const hb = boxes.find(b => !attacker.hitIds.includes(hitKey(target.id, b.group)) && overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
-      if (!hb) continue
+      const box = boxes.find(b => !attacker.hitIds.includes(hitKey(target.id, b.group)) && overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
+      if (!box) continue
+      const hb = charged(box, attacker.charge)
       // Recorded before any hit applies, so an attacker interrupted by a same-frame hit ends with
       // empty hitIds whatever the player order.
-      attacker.hitIds.push(hitKey(target.id, hb.group))
+      attacker.hitIds.push(hitKey(target.id, box.group))
       hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield' })
     }
   }

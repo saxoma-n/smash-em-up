@@ -90,6 +90,12 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolea
   ctx.strokeStyle = PLAYER_COLORS[p.id % PLAYER_COLORS.length]
   ctx.lineWidth = 3
   ctx.strokeRect(x - w / 2, y - h, w, h)
+  // Charging a smash: a pulsing yellow glow.
+  if (p.status === 'attack' && p.charge > 0 && p.moveId !== null && def.moves[p.moveId]?.chargeFrame === p.statusFrame) {
+    ctx.strokeStyle = p.charge % 8 < 4 ? '#fff27a' : '#ffb347'
+    ctx.lineWidth = 5
+    ctx.strokeRect(x - w / 2 - 4, y - h - 4, w + 8, h + 8)
+  }
   if (p.status === 'shield') {
     const frac = Math.max(0.15, p.shield / def.stats.shieldMax)
     const r = (Math.max(w, h) / 2) * (0.7 + 0.5 * frac)

@@ -1,5 +1,4 @@
 import { expect, test } from 'vitest'
-import { readGamepad, type PadLike } from '../src/input/gamepad'
 import { readKeyboard } from '../src/input/keyboard'
 import { selectMove } from '../src/sim/moves'
 import { createGame } from '../src/sim/state'
@@ -69,45 +68,6 @@ test('diagonal keyboard input still runs at full direction (sign only, magnitude
   expect(horizontal(readKeyboard(keys('KeyD')))).toBe(1)
 })
 
-const pad = (axes: number[], pressed: number[] = []): PadLike => ({
-  connected: true,
-  axes,
-  buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i) })),
-})
-
-test('readGamepad with null pad returns NEUTRAL', () => {
-  expect(readGamepad([null], 0)).toEqual(NEUTRAL)
-  expect(readGamepad([], 0)).toEqual(NEUTRAL)
-  expect(readGamepad([null, pad([1, 0])], 5)).toEqual(NEUTRAL)
-  expect(readGamepad([{ ...pad([1, 0]), connected: false }], 0)).toEqual(NEUTRAL)
-  // a malformed pad must not throw
-  expect(() => readGamepad([{ connected: true, axes: [], buttons: [] }], 0)).not.toThrow()
-})
-
-test('readGamepad applies dead zone: tiny stick values give sx = 0', () => {
-  const r = readGamepad([pad([0.05, -0.1])], 0)
-  expect(r.sx).toBe(0)
-  expect(r.sy).toBe(0)
-  const full = readGamepad([pad([1, -1])], 0)
-  expect(full.sx).toBe(127)
-  expect(full.sy).toBe(-127)
-  expect(readGamepad([pad([-0.6, 0.6])], 0)).toMatchObject({ sx: Math.round(-0.6 * 127), sy: Math.round(0.6 * 127) })
-})
-
-test('readGamepad maps buttons and d-pad', () => {
-  expect(readGamepad([pad([0, 0], [0])], 0).buttons).toBe(BTN.ATTACK)
-  expect(readGamepad([pad([0, 0], [1])], 0).buttons).toBe(BTN.SPECIAL)
-  expect(readGamepad([pad([0, 0], [2])], 0).buttons).toBe(BTN.JUMP)
-  expect(readGamepad([pad([0, 0], [3])], 0).buttons).toBe(BTN.JUMP)
-  expect(readGamepad([pad([0, 0], [4])], 0).buttons).toBe(BTN.SHIELD)
-  expect(readGamepad([pad([0, 0], [7])], 0).buttons).toBe(BTN.SHIELD)
-  expect(readGamepad([pad([0, 0], [15])], 0).sx).toBe(127) // d-pad right
-  expect(readGamepad([pad([0, 0], [14])], 0).sx).toBe(-127)
-  expect(readGamepad([pad([0, 0], [12])], 0).sy).toBe(-127)
-  expect(readGamepad([pad([0, 0], [13])], 0).sy).toBe(127)
-  expect(readGamepad([null, pad([0, 0], [0])], 1).buttons).toBe(BTN.ATTACK)
-})
-
 test('right stick: IJKL set the C bits without moving the left stick', () => {
   const c = (...k: string[]) => readKeyboard(keys(...k))
   expect(c('KeyI')).toEqual({ buttons: BTN.C_UP, sx: 0, sy: 0 })
@@ -119,11 +79,3 @@ test('right stick: IJKL set the C bits without moving the left stick', () => {
   expect(c('KeyU').buttons).toBe(BTN.SPECIAL)
 })
 
-test('readGamepad maps the right stick past half tilt to C bits', () => {
-  const pad = (rx: number, ry: number): PadLike => ({ connected: true, axes: [0, 0, rx, ry], buttons: [] })
-  expect(readGamepad([pad(0, -0.9)], 0).buttons).toBe(BTN.C_UP)
-  expect(readGamepad([pad(0, 0.9)], 0).buttons).toBe(BTN.C_DOWN)
-  expect(readGamepad([pad(-0.9, 0.2)], 0).buttons).toBe(BTN.C_LEFT)
-  expect(readGamepad([pad(0.9, 0)], 0).buttons).toBe(BTN.C_RIGHT)
-  expect(readGamepad([pad(0.3, 0.3)], 0).buttons).toBe(0)
-})

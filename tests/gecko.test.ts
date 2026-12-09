@@ -331,3 +331,61 @@ test('determinism with projectiles live: identical checksums on replay; snapshot
   expect(json).toEqual(s)
   expect(run(json, at + 1)).toEqual(tail)
 })
+
+// ---- charged smashes ----
+
+// Gecko on the main stage facing right with a bruiser just in front, ready for a forward smash.
+function smashSetup(): GameState {
+  const s = landed()
+  const t = s.players[1]
+  t.x = s.players[0].x + f(35); t.y = 0; t.vx = 0; t.vy = 0; t.grounded = true; t.onPlatform = 0; t.status = 'idle'; t.invuln = 0
+  return s
+}
+// Presses L on frame 0, keeps it held for `hold` frames in total, then releases; returns the
+// frames until the target is hit and the damage dealt.
+function fsmashHeld(hold: number) {
+  let s = smashSetup()
+  const L = kb('KeyL')
+  let prev: FrameInput = NEUTRAL
+  let frames = 0
+  for (; frames < 200 && s.players[1].percent === 0; frames++) {
+    const now = frames < hold ? L : NEUTRAL
+    s = step(s, [now, NEUTRAL], [prev, NEUTRAL])
+    prev = now
+  }
+  return { frames, damage: s.players[1].percent, charge: s.players[0].charge, s }
+}
+
+test('smashes charge only while held: a tap fires on its normal startup with base damage', () => {
+  const m = G.moves.fsmash
+  expect(m.chargeFrame).toBeGreaterThanOrEqual(1)
+  expect(m.chargeFrame).toBeLessThan(m.startup)
+  const tap = fsmashHeld(1)
+  expect(tap.damage).toBe(m.hitboxes[0].damage)
+  expect(tap.frames).toBe(m.startup + 1) // frame 0 starts the move; the hit lands on statusFrame === startup
+})
+
+test('holding pauses the smash at its charge frame; the release fires it, stronger', () => {
+  const m = G.moves.fsmash
+  const held = fsmashHeld(m.chargeFrame! + 31) // 30 frames past the charge frame (hold includes frame 0)
+  expect(held.frames).toBe(m.startup + 1 + 30)
+  expect(held.damage).toBe(Math.floor((m.hitboxes[0].damage * (256 + Math.floor((30 * 102) / 60))) / 256))
+  expect(held.damage).toBeGreaterThan(m.hitboxes[0].damage)
+})
+
+test('charge caps at 60 frames and then fires on its own, at 1.4x damage', () => {
+  const m = G.moves.fsmash
+  const full = fsmashHeld(1000)
+  expect(full.frames).toBe(m.startup + 1 + 60)
+  expect(full.damage).toBe(Math.floor((m.hitboxes[0].damage * 358) / 256))
+})
+
+test('every smash (and only smashes) can charge; charge resets when the next move starts', () => {
+  for (const id of Object.keys(G.moves)) expect(G.moves[id].chargeFrame !== undefined, id).toBe(['fsmash', 'usmash', 'dsmash'].includes(id))
+  const { s } = fsmashHeld(40)
+  let g = s
+  while (g.players[0].moveId !== null) g = step(g, N2, N2)
+  g = step(g, [kb('KeyO'), NEUTRAL], N2)
+  expect(g.players[0].moveId).toBe('jab')
+  expect(g.players[0].charge).toBe(0)
+})

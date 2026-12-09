@@ -72,6 +72,9 @@ export interface MoveDef {
   spawn?: { frame: number; kind: number; x: number; y: number }
   motion?: MotionKey[] // frames strictly ascending
   onLand?: string // landing mid-move switches to this move (instead of landingLag)
+  // Smashes: while the input that started the move is held, the move pauses at this statusFrame
+  // (< startup) and charges, up to CHARGE_MAX frames (sim/moves.ts); releasing fires it.
+  chargeFrame?: number
 }
 
 // Move ids selectMove can pick (moves.ts maps missing ones to fallbacks, e.g. fsmash -> smash -> ftilt).

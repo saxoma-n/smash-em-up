@@ -55,12 +55,12 @@ export const GECKO: CharacterDef = {
       ],
     },
     // Lunging two-claw rake: the strongest forward hit, slow and punishable.
-    fsmash: { startup: 15, active: 3, endlag: 32, hitboxes: [hb(32, -4, 40, 24, 16, 6, 9.5, 36, 22, 15, 17)] },
+    fsmash: { startup: 15, chargeFrame: 4, active: 3, endlag: 32, hitboxes: [hb(32, -4, 40, 24, 16, 6, 9.5, 36, 22, 15, 17)] },
     // Frill flare above the head.
-    usmash: { startup: 11, active: 4, endlag: 30, hitboxes: [hb(0, -34, 44, 26, 15, 5.5, 9, 90, 21, 11, 14)] },
+    usmash: { startup: 11, chargeFrame: 3, active: 4, endlag: 30, hitboxes: [hb(0, -34, 44, 26, 15, 5.5, 9, 90, 21, 11, 14)] },
     // Tail sweep around both sides: front launches forward, back launches backward (180 - 30).
     dsmash: {
-      startup: 8, active: 3, endlag: 30, hitboxes: [
+      startup: 8, chargeFrame: 3, active: 3, endlag: 30, hitboxes: [
         hb(28, 16, 32, 14, 13, 5, 8.5, 30, 20, 8, 10),
         hb(-28, 16, 32, 14, 13, 5, 8.5, 150, 20, 8, 10),
       ],

@@ -21,6 +21,9 @@ export function validateCharacters(chars: Record<string, CharacterDef>): void {
         if (!(Number.isInteger(k.frame) && k.frame >= 0)) throw new Error(`character ${key}: move ${moveId} motion frame must be a non-negative integer, got ${k.frame}`)
         if (i > 0 && !(k.frame > m.motion![i - 1].frame)) throw new Error(`character ${key}: move ${moveId} motion frames must be strictly ascending`)
       })
+      if (m.chargeFrame !== undefined && !(Number.isInteger(m.chargeFrame) && m.chargeFrame >= 0 && m.chargeFrame < m.startup)) {
+        throw new Error(`character ${key}: move ${moveId} chargeFrame must be an integer in 0..startup-1, got ${m.chargeFrame}`)
+      }
       if (m.onLand !== undefined && !c.moves[m.onLand]) throw new Error(`character ${key}: move ${moveId} onLand names missing move ${m.onLand}`)
     }
   }
