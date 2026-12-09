@@ -65,5 +65,55 @@ export const GECKO: CharacterDef = {
         hb(-28, 16, 32, 14, 13, 5, 8.5, 150, 20, 8, 10),
       ],
     },
+    // Spinning roll: the spin slows the fall, three light linking hits (kbGrowth 0) and a launcher.
+    nair: {
+      startup: 5, active: 15, endlag: 12, landingLag: 8, movable: true,
+      motion: [{ frame: 5, vy: f(1) }, { frame: 20 }],
+      hitboxes: [
+        hb(0, 0, 50, 50, 2, 1.5, 0, 90, 8, 5, 8, 0),
+        hb(0, 0, 50, 50, 2, 1.5, 0, 90, 8, 9, 12, 1),
+        hb(0, 0, 50, 50, 2, 1.5, 0, 90, 8, 13, 16, 2),
+        hb(0, 0, 52, 52, 5, 3.5, 5, 40, 14, 17, 19, 3),
+      ],
+    },
+    // Forward chomp.
+    fair: { startup: 9, active: 3, endlag: 18, landingLag: 10, movable: true, hitboxes: [hb(24, -2, 28, 26, 11, 3.5, 6, 40, 16, 9, 11)] },
+    // Backward tail lash: launches backward (180 - 35).
+    bair: { startup: 7, active: 4, endlag: 16, landingLag: 9, movable: true, hitboxes: [hb(-26, 4, 32, 18, 12, 4, 6.5, 145, 17, 7, 10)] },
+    // Upward flip-kick.
+    uair: { startup: 6, active: 4, endlag: 14, landingLag: 7, movable: true, hitboxes: [hb(0, -30, 40, 24, 9, 3.5, 5.5, 85, 14, 6, 9)] },
+    // Stomp: slow, spikes straight down.
+    dair: { startup: 14, active: 3, endlag: 20, landingLag: 16, movable: true, hitboxes: [hb(0, 26, 24, 20, 12, 3, 5, 270, 18, 14, 16)] },
+    // Spits an arcing glob (projectiles[0]).
+    nspecial: { startup: 12, active: 1, endlag: 22, hitboxes: [], spawn: { frame: 12, kind: 0, x: f(18), y: f(-4) } },
+    // Scrambling charge: holds a forward speed, half gravity (cannot stall or gain height).
+    sspecial: {
+      startup: 8, active: 14, endlag: 18,
+      motion: [{ frame: 0, vx: f(0.5) }, { frame: 8, vx: f(4.5), gravityScale: 128 }, { frame: 22 }],
+      hitboxes: [hb(18, 0, 30, 36, 10, 4, 6, 35, 16, 8, 21)],
+    },
+    // Spring leap: the recovery. Once per airtime (sim/moves.ts).
+    uspecial: {
+      startup: 4, active: 10, endlag: 22, movable: true,
+      motion: [{ frame: 3, vy: f(-9) }, { frame: 14 }],
+      hitboxes: [hb(0, -20, 34, 44, 8, 4, 6, 80, 15, 4, 13)],
+    },
+    // Ground pound: hop, stall, then dive faster than fallSpeed until landing (-> dspecialLand).
+    dspecial: {
+      startup: 14, active: 40, endlag: 6, onLand: 'dspecialLand',
+      motion: [{ frame: 0, vy: f(-3) }, { frame: 4, vy: 0, gravityScale: 0 }, { frame: 14, vy: f(13) }],
+      hitboxes: [hb(0, 18, 16, 24, 9, 3, 4, 280, 14, 14, 53)],
+    },
+    // Landing shockwave of dspecial, at the feet on both sides. Never selected directly.
+    dspecialLand: {
+      startup: 1, active: 4, endlag: 14, hitboxes: [
+        hb(26, 18, 28, 12, 6, 3, 4, 45, 12, 1, 4),
+        hb(-26, 18, 28, 12, 6, 3, 4, 135, 12, 1, 4),
+      ],
+    },
   },
+  projectiles: [
+    // Arcing glob: ~4.5 px/f forward, tossed up, falls back under light gravity.
+    { move: 'nspecial', w: f(14), h: f(14), vx: f(4.5), vy: f(-2.5), gravity: f(0.12), life: 80, damage: 7, baseKb: f(2.5), kbGrowth: f(3), angle: 40, hitstun: 12 },
+  ],
 }

@@ -92,7 +92,8 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   }
 
   // A rising motion key lifts a grounded player off before the ground glue below can catch it.
-  if (key?.vy !== undefined && key.vy < 0 && p.grounded) { p.grounded = false; p.onPlatform = -1 }
+  // Like walking off an edge, that forfeits the ground jump and keeps the air jumps.
+  if (key?.vy !== undefined && key.vy < 0 && p.grounded) leaveGround(p, st.maxJumps)
 
   // Gravity (scaled by the motion key), then the key's vy override, which may exceed fallSpeed.
   if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
