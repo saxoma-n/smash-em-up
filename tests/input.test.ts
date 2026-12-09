@@ -22,8 +22,8 @@ test('readKeyboard maps P1 keys to buttons and stick', () => {
   const u = readKeyboard(0, keys('KeyW'))
   expect(u.buttons & BTN.UP).toBeTruthy()
   expect(u.sy).toBe(-127)
-  expect(readKeyboard(0, keys('KeyF')).buttons).toBe(BTN.ATTACK)
-  expect(readKeyboard(0, keys('KeyG')).buttons).toBe(BTN.SPECIAL)
+  expect(readKeyboard(0, keys('KeyO')).buttons).toBe(BTN.ATTACK)
+  expect(readKeyboard(0, keys('KeyU')).buttons).toBe(BTN.SPECIAL)
   expect(readKeyboard(0, keys('KeyH')).buttons).toBe(BTN.SHIELD)
   expect(readKeyboard(0, keys('Space')).buttons).toBe(BTN.JUMP)
   // P1 ignores P2 keys
@@ -39,7 +39,7 @@ test('readKeyboard maps P2 keys to buttons and stick', () => {
   expect(readKeyboard(1, keys('Period')).buttons).toBe(BTN.SPECIAL)
   expect(readKeyboard(1, keys('Slash')).buttons).toBe(BTN.SHIELD)
   expect(readKeyboard(1, keys('Enter')).buttons).toBe(BTN.JUMP)
-  expect(readKeyboard(1, keys('KeyA', 'KeyF', 'Space'))).toEqual(NEUTRAL)
+  expect(readKeyboard(1, keys('KeyA', 'KeyO', 'Space'))).toEqual(NEUTRAL)
 })
 
 test('readKeyboard LEFT+RIGHT held yields neutral horizontal', () => {
@@ -68,7 +68,7 @@ test('readKeyboard diagonal: vertical wins ties (|sx| 90, |sy| 127)', () => {
 test('diagonal keyboard input + attack picks utilt/dtilt, straight keys keep ftilt/smash', () => {
   const g = createGame(['bruiser', 'bruiser'], 3, 1)
   const p = { ...g.players[0], grounded: true, status: 'idle' as const }
-  const atk = (...k: string[]) => readKeyboard(0, keys('KeyF', ...k))
+  const atk = (...k: string[]) => readKeyboard(0, keys('KeyO', ...k))
   expect(selectMove(p, atk('KeyW', 'KeyD'), NEUTRAL)).toBe('utilt')
   expect(selectMove(p, atk('KeyS', 'KeyA'), NEUTRAL)).toBe('dtilt')
   expect(selectMove(p, atk('KeyW'), NEUTRAL)).toBe('utilt')
@@ -120,4 +120,28 @@ test('readGamepad maps buttons and d-pad', () => {
   expect(readGamepad([pad([0, 0], [12])], 0).sy).toBe(-127)
   expect(readGamepad([pad([0, 0], [13])], 0).sy).toBe(127)
   expect(readGamepad([null, pad([0, 0], [0])], 1).buttons).toBe(BTN.ATTACK)
+})
+
+test('right stick: IJKL (P1), numpad 8/4/5/6 (P2) set the C bits without moving the left stick', () => {
+  const c = (p: 0 | 1, ...k: string[]) => readKeyboard(p, keys(...k))
+  expect(c(0, 'KeyI')).toEqual({ buttons: BTN.C_UP, sx: 0, sy: 0 })
+  expect(c(0, 'KeyK')).toEqual({ buttons: BTN.C_DOWN, sx: 0, sy: 0 })
+  expect(c(0, 'KeyJ')).toEqual({ buttons: BTN.C_LEFT, sx: 0, sy: 0 })
+  expect(c(0, 'KeyL')).toEqual({ buttons: BTN.C_RIGHT, sx: 0, sy: 0 })
+  expect(c(1, 'Numpad8').buttons).toBe(BTN.C_UP)
+  expect(c(1, 'Numpad5').buttons).toBe(BTN.C_DOWN)
+  expect(c(1, 'Numpad4').buttons).toBe(BTN.C_LEFT)
+  expect(c(1, 'Numpad6').buttons).toBe(BTN.C_RIGHT)
+  expect(c(0, 'KeyJ', 'KeyL').buttons).toBe(0) // opposite pair cancels
+  expect(c(0, 'KeyO').buttons).toBe(BTN.ATTACK)
+  expect(c(0, 'KeyU').buttons).toBe(BTN.SPECIAL)
+})
+
+test('readGamepad maps the right stick past half tilt to C bits', () => {
+  const pad = (rx: number, ry: number): PadLike => ({ connected: true, axes: [0, 0, rx, ry], buttons: [] })
+  expect(readGamepad([pad(0, -0.9)], 0).buttons).toBe(BTN.C_UP)
+  expect(readGamepad([pad(0, 0.9)], 0).buttons).toBe(BTN.C_DOWN)
+  expect(readGamepad([pad(-0.9, 0.2)], 0).buttons).toBe(BTN.C_LEFT)
+  expect(readGamepad([pad(0.9, 0)], 0).buttons).toBe(BTN.C_RIGHT)
+  expect(readGamepad([pad(0.3, 0.3)], 0).buttons).toBe(0)
 })

@@ -9,6 +9,7 @@ export interface PadLike {
 
 const DEAD_ZONE = 0.2 // normalised stick magnitude below this is neutral (physics' own dead zone is ~0.19)
 const FULL = 127
+const C_THRESHOLD = 0.5 // right stick past half tilt counts as a C direction
 
 // "standard" mapping: 0 A, 1 B, 2 X, 3 Y, 4/5 bumpers, 6/7 triggers, 12-15 d-pad up/down/left/right.
 const ATTACK = [0]
@@ -37,5 +38,12 @@ export function readGamepad(pads: readonly (PadLike | null | undefined)[], index
   const dpadY = (down([13]) ? 1 : 0) - (down([12]) ? 1 : 0)
   if (dpadX !== 0) sx = dpadX * FULL
   if (dpadY !== 0) sy = dpadY * FULL
+  // Right stick (axes 2/3) -> one C direction, the dominant axis past C_THRESHOLD.
+  const rx = Number.isFinite(pad.axes[2]) ? pad.axes[2] : 0
+  const ry = Number.isFinite(pad.axes[3]) ? pad.axes[3] : 0
+  if (Math.max(Math.abs(rx), Math.abs(ry)) >= C_THRESHOLD) {
+    if (Math.abs(ry) >= Math.abs(rx)) buttons |= ry < 0 ? BTN.C_UP : BTN.C_DOWN
+    else buttons |= rx < 0 ? BTN.C_LEFT : BTN.C_RIGHT
+  }
   return { buttons, sx, sy }
 }

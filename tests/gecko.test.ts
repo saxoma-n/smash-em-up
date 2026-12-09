@@ -128,23 +128,34 @@ test('gecko has exactly MOVE_IDS plus dspecialLand', () => {
 
 test('every move is reachable with the documented keyboard inputs (through step)', () => {
   const rows: [string, string[], string[], string][] = [
-    ['ground', [], ['KeyF'], 'jab'],
-    ['ground', ['KeyD'], ['KeyD', 'KeyF'], 'ftilt'],
-    ['ground', [], ['KeyD', 'KeyF'], 'fsmash'],
-    ['ground', ['KeyW'], ['KeyW', 'KeyF'], 'utilt'],
-    ['ground', [], ['KeyW', 'KeyF'], 'usmash'],
-    ['ground', ['KeyS'], ['KeyS', 'KeyF'], 'dtilt'],
-    ['ground', [], ['KeyS', 'KeyF'], 'dsmash'],
-    ['ground', [], ['KeyG'], 'nspecial'],
-    ['ground', [], ['KeyD', 'KeyG'], 'sspecial'],
-    ['ground', [], ['KeyS', 'KeyG'], 'dspecial'],
-    ['run', ['KeyD'], ['KeyD', 'KeyF'], 'dashattack'],
-    ['air', [], ['KeyF'], 'nair'],
-    ['air', [], ['KeyD', 'KeyF'], 'fair'],
-    ['air', [], ['KeyA', 'KeyF'], 'bair'],
-    ['air', [], ['KeyW', 'KeyF'], 'uair'],
-    ['air', [], ['KeyS', 'KeyF'], 'dair'],
-    ['air', [], ['KeyW', 'KeyG'], 'uspecial'],
+    ['ground', [], ['KeyO'], 'jab'],
+    ['ground', ['KeyD'], ['KeyD', 'KeyO'], 'ftilt'],
+    ['ground', [], ['KeyD', 'KeyO'], 'fsmash'],
+    ['ground', [], ['KeyL'], 'fsmash'],
+    ['ground', [], ['KeyI'], 'usmash'],
+    ['ground', [], ['KeyK'], 'dsmash'],
+    ['ground', ['KeyD'], ['KeyD', 'KeyJ'], 'fsmash'],
+    ['air', [], ['KeyL'], 'fair'],
+    ['air', [], ['KeyJ'], 'bair'],
+    ['air', [], ['KeyI'], 'uair'],
+    ['air', [], ['KeyK'], 'dair'],
+    ['air', [], ['KeyD', 'KeyU'], 'sspecial'],
+    ['air', [], ['KeyS', 'KeyU'], 'dspecial'],
+    ['air', [], ['KeyU'], 'nspecial'],
+    ['ground', ['KeyW'], ['KeyW', 'KeyO'], 'utilt'],
+    ['ground', [], ['KeyW', 'KeyO'], 'usmash'],
+    ['ground', ['KeyS'], ['KeyS', 'KeyO'], 'dtilt'],
+    ['ground', [], ['KeyS', 'KeyO'], 'dsmash'],
+    ['ground', [], ['KeyU'], 'nspecial'],
+    ['ground', [], ['KeyD', 'KeyU'], 'sspecial'],
+    ['ground', [], ['KeyS', 'KeyU'], 'dspecial'],
+    ['run', ['KeyD'], ['KeyD', 'KeyO'], 'dashattack'],
+    ['air', [], ['KeyO'], 'nair'],
+    ['air', [], ['KeyD', 'KeyO'], 'fair'],
+    ['air', [], ['KeyA', 'KeyO'], 'bair'],
+    ['air', [], ['KeyW', 'KeyO'], 'uair'],
+    ['air', [], ['KeyS', 'KeyO'], 'dair'],
+    ['air', [], ['KeyW', 'KeyU'], 'uspecial'],
   ]
   for (const [setup, prevKeys, keys, expected] of rows) {
     const name = `${setup} [${prevKeys}] -> [${keys}]`
@@ -166,7 +177,7 @@ test('nair is multi-hit: >= 3 groups and >= 3 hits on an airborne gecko beside i
   const [p, t] = s.players
   p.x = 0; p.y = 0; p.vx = 0; p.vy = 0; p.facing = 1
   t.x = f(22); t.y = 0; t.vx = 0; t.vy = 0
-  s = step(s, [kb('KeyF'), NEUTRAL], N2, EMPTY)
+  s = step(s, [kb('KeyO'), NEUTRAL], N2, EMPTY)
   expect(s.players[0].moveId).toBe('nair')
   let hits = 0, pct = 0
   while (s.players[0].moveId === 'nair') {
@@ -177,7 +188,7 @@ test('nair is multi-hit: >= 3 groups and >= 3 hits on an airborne gecko beside i
 })
 
 test('bair launches backward; dair spikes (vy > 0 on hit)', () => {
-  for (const [id, keys] of [['bair', ['KeyA', 'KeyF']], ['dair', ['KeyS', 'KeyF']]] as const) {
+  for (const [id, keys] of [['bair', ['KeyA', 'KeyO']], ['dair', ['KeyS', 'KeyO']]] as const) {
     let s = airborne()
     const [p, t] = s.players
     const box = G.moves[id].hitboxes[0]
@@ -202,7 +213,7 @@ test('nspecial fires a glob that hits a bruiser 150 px ahead', () => {
   let s = landed()
   const [p, t] = s.players
   p.x = f(-100); t.x = p.x + f(150); t.y = 0; t.vx = 0; t.vy = 0; t.grounded = true; t.onPlatform = 0; t.status = 'idle'
-  s = step(s, [kb('KeyG'), NEUTRAL], N2)
+  s = step(s, [kb('KeyU'), NEUTRAL], N2)
   expect(s.players[0].moveId).toBe('nspecial')
   let seen = false
   for (let i = 0; i < 100 && s.players[1].percent === 0; i++) {
@@ -217,7 +228,7 @@ test('nspecial fires a glob that hits a bruiser 150 px ahead', () => {
 test('sspecial travels >= 60 px forward and does not gain height', () => {
   let s = airborne()
   const x0 = s.players[0].x, y0 = s.players[0].y
-  s = step(s, [kb('KeyD', 'KeyG'), NEUTRAL], N2, EMPTY)
+  s = step(s, [kb('KeyD', 'KeyU'), NEUTRAL], N2, EMPTY)
   expect(s.players[0].moveId).toBe('sspecial')
   let minY = y0
   while (s.players[0].moveId === 'sspecial') { s = step(s, N2, N2, EMPTY); minY = Math.min(minY, s.players[0].y) }
@@ -228,7 +239,7 @@ test('sspecial travels >= 60 px forward and does not gain height', () => {
 test('uspecial rises once; a second SPECIAL+UP in the same airtime starts nothing', () => {
   let s = airborne()
   const y0 = s.players[0].y
-  const up = kb('KeyW', 'KeyG')
+  const up = kb('KeyW', 'KeyU')
   s = step(s, [up, NEUTRAL], N2, EMPTY)
   expect(s.players[0].moveId).toBe('uspecial')
   while (s.players[0].moveId !== null) s = step(s, N2, N2, EMPTY)
@@ -243,7 +254,7 @@ test('uspecial rises once; a second SPECIAL+UP in the same airtime starts nothin
 test('a motion lift-off from the ground forfeits the ground jump, like walking off an edge', () => {
   let s = landed()
   expect(s.players[0].jumpsLeft).toBe(G.stats.maxJumps)
-  s = step(s, [kb('KeyS', 'KeyG'), NEUTRAL], N2)
+  s = step(s, [kb('KeyS', 'KeyU'), NEUTRAL], N2)
   expect(s.players[0].moveId).toBe('dspecial')
   expect(s.players[0].grounded).toBe(false)
   expect(s.players[0].jumpsLeft).toBe(G.stats.maxJumps - 1)
@@ -271,7 +282,7 @@ test('dspecial: stall, dive, then the landing shockwave hits bruisers on both si
     t.x = f(dx); t.y = 0; t.vx = 0; t.vy = 0; t.grounded = true; t.onPlatform = 0; t.status = 'idle'; t.jumpsLeft = 2
   }
   const N3 = [NEUTRAL, NEUTRAL, NEUTRAL]
-  s = step(s, [kb('KeyS', 'KeyG'), NEUTRAL, NEUTRAL], N3)
+  s = step(s, [kb('KeyS', 'KeyU'), NEUTRAL, NEUTRAL], N3)
   expect(s.players[0].moveId).toBe('dspecial')
   const yStart = s.players[0].y
   // hop then stall: no falling before the dive

@@ -44,6 +44,10 @@ function resolve(id: string, def: CharacterDef): string | null {
   return FALLBACKS[id]?.find(f => def.moves[f] !== undefined) ?? null
 }
 
+// Right stick as a direction (-1/0/1 per axis), from the C bits; opposite bits cancel.
+const cAxis = (i: FrameInput, neg: number, pos: number) => ((i.buttons & pos) !== 0 ? 1 : 0) - ((i.buttons & neg) !== 0 ? 1 : 0)
+const C_ANY = BTN.C_LEFT | BTN.C_RIGHT | BTN.C_UP | BTN.C_DOWN
+
 const flicked = (now: number, before: number) => Math.abs(now) > STICK_FLICK && Math.abs(before) <= STICK_FLICK
 
 // Picks the move to start this frame, or null. Pure: does not touch p.
@@ -67,6 +71,18 @@ export function selectMove(p: PlayerState, input: FrameInput, prev: FrameInput, 
     } else id = 'jab'
     return resolve(id, def)
   }
+  // Right stick: a newly pressed C direction is a smash on the ground and an aerial in the air.
+  if ((input.buttons & C_ANY & ~prev.buttons) !== 0) {
+    const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
+    const cy = cAxis(input, BTN.C_UP, BTN.C_DOWN)
+    if (cx !== 0 || cy !== 0) {
+      const up = cy < 0, vert = cy !== 0
+      const id = p.grounded
+        ? (vert ? (up ? 'usmash' : 'dsmash') : 'fsmash')
+        : (vert ? (up ? 'uair' : 'dair') : cx === p.facing ? 'fair' : 'bair')
+      return resolve(id, def)
+    }
+  }
   if (pressed(input, prev, BTN.SPECIAL)) {
     const id = resolve(vertical ? (sy < 0 ? 'uspecial' : 'dspecial') : horizontal ? 'sspecial' : 'nspecial', def)
     return id === 'uspecial' && p.upSpecialUsed === 1 ? null : id // once per airtime
@@ -82,7 +98,8 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput): vo
   p.moveId = moveId
   p.hitIds = []
   if (moveId === 'uspecial') p.upSpecialUsed = 1
-  const sx = stickX(input)
+  const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
+  const sx = cx !== 0 && p.grounded && (moveId === 'fsmash' || moveId === 'smash') ? cx * STICK_MAX : stickX(input)
   const turns = moveId === 'sspecial' || (p.grounded && (moveId === 'ftilt' || moveId === 'smash' || moveId === 'fsmash'))
   if (turns && Math.abs(sx) >= STICK_DEADZONE) p.facing = sx > 0 ? 1 : -1
 }

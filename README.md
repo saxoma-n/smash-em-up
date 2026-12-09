@@ -21,16 +21,16 @@ Add `?players=2|3|4` to the URL for local versus instead (all Bruiser, 3 stocks)
 
 | Action  | P1    | P2    |
 |---------|-------|-------|
-| Move    | A / D | Left / Right |
-| Up / Down | W / S | Up / Down arrows |
+| Left stick (move, aim specials) | W A S D | Arrow keys |
+| Right stick (smash on ground, aerial in air) | I J K L | Numpad 8 4 5 6 |
 | Jump    | Space | Enter |
-| Attack  | F     | , (comma) |
-| Special | G     | . (period) |
+| A button (jab, tilts, neutral air) | O | , (comma) |
+| B button (specials) | U | . (period) |
 | Shield  | H     | / (slash) |
 
 Other keys: `F3` toggles the debug hitbox overlay; in versus, `R` restarts after a match ends.
 
-Gamepads fill the slots after the keyboard players (P1 and P2 are always keyboard), so use `?players=3` or `?players=4` to play with pads. Standard mapping: stick or d-pad to move, A attack, B special, X or Y jump, bumpers or triggers shield.
+Gamepads fill the slots after the keyboard players (P1 and P2 are always keyboard), so use `?players=3` or `?players=4` to play with pads. Standard mapping: left stick or d-pad to move, right stick for smashes and aerials, A attack, B special, X or Y jump, bumpers or triggers shield.
 
 ## Deploy
 

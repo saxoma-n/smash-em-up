@@ -304,3 +304,29 @@ test('up special is once per airtime: re-armed by landing, ledge grab and respaw
   resolveHits(h, CHARACTERS)
   expect(t.percent).toBeGreaterThan(0); expect(t.upSpecialUsed).toBe(1)
 })
+
+test('right stick: smash on the ground, aerial in the air (relative to facing); turns for fsmash; held C does nothing', () => {
+  const c = (b: number) => inp(b)
+  const g = player(true)
+  expect(selectMove(g, c(BTN.C_UP), NEUTRAL, ALL)).toBe('usmash')
+  expect(selectMove(g, c(BTN.C_DOWN), NEUTRAL, ALL)).toBe('dsmash')
+  expect(selectMove(g, c(BTN.C_RIGHT), NEUTRAL, ALL)).toBe('fsmash')
+  expect(selectMove(g, c(BTN.C_LEFT), NEUTRAL, ALL)).toBe('fsmash')
+  expect(selectMove(g, c(BTN.C_UP), c(BTN.C_UP), ALL)).toBeNull()
+  // C overrides the left stick direction
+  expect(selectMove(g, inp(BTN.C_DOWN | BTN.RIGHT), inp(BTN.RIGHT), ALL)).toBe('dsmash')
+  startMove(g, 'fsmash', c(BTN.C_LEFT))
+  expect(g.facing).toBe(-1)
+  const a = player(false)
+  expect(selectMove(a, c(BTN.C_UP), NEUTRAL, ALL)).toBe('uair')
+  expect(selectMove(a, c(BTN.C_DOWN), NEUTRAL, ALL)).toBe('dair')
+  expect(selectMove(a, c(BTN.C_RIGHT), NEUTRAL, ALL)).toBe('fair')
+  expect(selectMove(a, c(BTN.C_LEFT), NEUTRAL, ALL)).toBe('bair')
+  startMove(a, 'bair', c(BTN.C_LEFT))
+  expect(a.facing).toBe(1) // aerials never turn
+  // bruiser falls back: C forward on ground -> smash, C up -> utilt, C back in air -> nair
+  const b = player(true)
+  expect(selectMove(b, c(BTN.C_RIGHT), NEUTRAL)).toBe('smash')
+  expect(selectMove(b, c(BTN.C_UP), NEUTRAL)).toBe('utilt')
+  expect(selectMove(player(false), c(BTN.C_LEFT), NEUTRAL)).toBe('nair')
+})

@@ -18,10 +18,13 @@ export function controlsHtml(): string {
   const k = KEY_LAYOUTS[0]
   const key = (code: string) => `<kbd>${keyLabel(code)}</kbd>`
   const [L, R, U, D, J, A, S, SH] = [k.left, k.right, k.up, k.down, k.jump, k.attack, k.special, k.shield].map(key)
+  const [CL, CR, CU, CD] = [k.cLeft, k.cRight, k.cUp, k.cDown].map(key)
   const n = MOVE_NAMES
   const row = (what: string, how: string) => `<tr><td>${what}</td><td>${how}</td></tr>`
   const basics = [
-    row('Move', `${L} ${R}`),
+    row('Move (left stick)', `${L} ${R} ${U} ${D}`),
+    row('A button / B button', `${A} / ${S}`),
+    row('Right stick (smash / aerial)', `${CU} ${CL} ${CD} ${CR}`),
     row('Jump / double jump', J),
     row('Fall through a thin platform', `${D}`),
     row('Shield (hold)', SH),
@@ -33,15 +36,15 @@ export function controlsHtml(): string {
     row(n.ftilt, `hold ${L} or ${R}, then ${A}`),
     row(n.utilt, `hold ${U}, then ${A}`),
     row(n.dtilt, `hold ${D}, then ${A}`),
-    row(n.fsmash, `${L} or ${R} and ${A} together`),
-    row(n.usmash, `${U} and ${A} together`),
-    row(n.dsmash, `${D} and ${A} together (hits both sides)`),
+    row(n.fsmash, `${CL} or ${CR}`),
+    row(n.usmash, `${CU}`),
+    row(n.dsmash, `${CD} (hits both sides)`),
     row(n.dashattack, `${A} while running at full speed`),
   ]
   const air = [
     row(n.nair, `${A}`),
-    row(`${n.fair} / ${n.bair}`, `toward / away from where you face + ${A}`),
-    row(`${n.uair} / ${n.dair}`, `${U} / ${D} + ${A}`),
+    row(`${n.fair} / ${n.bair}`, `${CL} or ${CR}, toward / away from where you face`),
+    row(`${n.uair} / ${n.dair}`, `${CU} / ${CD}`),
   ]
   const specials = [
     row(n.nspecial, `${S}: spit a glob`),

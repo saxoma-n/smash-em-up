@@ -1,11 +1,21 @@
 import { BTN, type FrameInput } from '../sim/types'
 
 // Key names are KeyboardEvent.code values, so the layout is physical (WASD works on AZERTY too).
-interface Layout { left: string; right: string; up: string; down: string; jump: string; attack: string; special: string; shield: string }
+// left/right/up/down = left stick; attack = A button, special = B button; c* = right stick.
+interface Layout {
+  left: string; right: string; up: string; down: string; jump: string; attack: string; special: string; shield: string
+  cLeft: string; cRight: string; cUp: string; cDown: string
+}
 
 export const KEY_LAYOUTS: readonly [Layout, Layout] = [
-  { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', attack: 'KeyF', special: 'KeyG', shield: 'KeyH' },
-  { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Enter', attack: 'Comma', special: 'Period', shield: 'Slash' },
+  {
+    left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', attack: 'KeyO', special: 'KeyU', shield: 'KeyH',
+    cLeft: 'KeyJ', cRight: 'KeyL', cUp: 'KeyI', cDown: 'KeyK',
+  },
+  {
+    left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Enter', attack: 'Comma', special: 'Period', shield: 'Slash',
+    cLeft: 'Numpad4', cRight: 'Numpad6', cUp: 'Numpad8', cDown: 'Numpad5',
+  },
 ]
 
 // Page-level keys (not player input): hitbox overlay, training dummy reset, dummy shield toggle.
@@ -33,6 +43,13 @@ export function readKeyboard(player: 0 | 1, keys: ReadonlySet<string>): FrameInp
   if (keys.has(k.attack)) buttons |= BTN.ATTACK
   if (keys.has(k.special)) buttons |= BTN.SPECIAL
   if (keys.has(k.shield)) buttons |= BTN.SHIELD
+  // Right stick: opposite keys cancel, like the left stick.
+  const cx = (keys.has(k.cRight) ? 1 : 0) - (keys.has(k.cLeft) ? 1 : 0)
+  const cy = (keys.has(k.cDown) ? 1 : 0) - (keys.has(k.cUp) ? 1 : 0)
+  if (cx < 0) buttons |= BTN.C_LEFT
+  if (cx > 0) buttons |= BTN.C_RIGHT
+  if (cy < 0) buttons |= BTN.C_UP
+  if (cy > 0) buttons |= BTN.C_DOWN
   if (dy < 0) buttons |= BTN.UP
   if (dy > 0) buttons |= BTN.DOWN
   let sx = dx * FULL

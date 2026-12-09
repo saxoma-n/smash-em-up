@@ -1,7 +1,11 @@
 import type { Rng } from './rng'
 
 // Input buttons packed into a bitfield.
-export const BTN = { LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, JUMP: 16, ATTACK: 32, SPECIAL: 64, SHIELD: 128 } as const
+// C_* are the right stick (smash on the ground, aerial in the air), read as four digital directions.
+export const BTN = {
+  LEFT: 1, RIGHT: 2, UP: 4, DOWN: 8, JUMP: 16, ATTACK: 32, SPECIAL: 64, SHIELD: 128,
+  C_LEFT: 256, C_RIGHT: 512, C_UP: 1024, C_DOWN: 2048,
+} as const
 
 // Stick values are -127..127, 0 = neutral.
 export interface FrameInput { buttons: number; sx: number; sy: number }
