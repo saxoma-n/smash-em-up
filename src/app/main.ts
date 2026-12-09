@@ -1,5 +1,5 @@
 import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
-import { drawGame } from '../render/draw'
+import { drawGame, focusView, lerpView } from '../render/draw'
 import { controlsHtml } from '../render/controls'
 import { drawHud } from '../render/hud'
 import { MAIN_STAGE } from '../sim/stage'
@@ -43,12 +43,16 @@ function tick(): void {
   prevInputs = inputs
 }
 
+const CAMERA_EASE = 0.12 // fraction of the way to the target view per rendered frame
+let view = focusView(MAIN_STAGE, state)
+
 function render(): void {
   const dpr = window.devicePixelRatio || 1
   const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
   const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-  drawGame(ctx, state, MAIN_STAGE, debug)
+  view = lerpView(view, focusView(MAIN_STAGE, state), CAMERA_EASE)
+  drawGame(ctx, state, MAIN_STAGE, debug, view)
   drawHud(ctx, state)
 }
 

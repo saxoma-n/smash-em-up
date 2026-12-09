@@ -8,25 +8,49 @@ import type { GameState, PlayerState } from '../sim/types'
 
 export const PLAYER_COLORS = ['#ff5a5a', '#4aa3ff', '#ffd84a', '#5de08a']
 const HITBOX_RED = '#ff3c3c'
-const MARGIN = 0.92 // fraction of the canvas the blast-zone-bounded stage may fill
 
 export interface Camera { scale: number; offX: number; offY: number }
+// A world-space rectangle the camera should show (px): centre and size.
+export interface View { cx: number; cy: number; w: number; h: number }
 
-// Scales the blast-zone rectangle to fit the canvas and centres it. World px -> canvas px:
-// cx = x * scale + offX (world origin is the main platform's top centre).
-export function computeCamera(stage: Stage, width: number, height: number): Camera {
+const VIEW_PAD = 70 // world px kept around the stage and every fighter
+
+// What the follow camera should frame: every platform plus every fighter in play, padded, and
+// never more than the blast zone.
+export function focusView(stage: Stage, s: GameState): View {
+  let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity
+  const add = (ax: number, ay: number, bx: number, by: number) => {
+    x1 = Math.min(x1, ax); y1 = Math.min(y1, ay); x2 = Math.max(x2, bx); y2 = Math.max(y2, by)
+  }
+  for (const pl of stage.platforms) add(toPx(pl.x1), toPx(pl.y), toPx(pl.x2), toPx(pl.y + pl.depth))
+  for (const p of s.players) {
+    if (p.status === 'dead' || p.respawn > 0) continue
+    const st = CHARACTERS[p.charId].stats
+    add(toPx(p.x - st.width / 2), toPx(p.y - st.height), toPx(p.x + st.width / 2), toPx(p.y))
+  }
   const b = stage.blast
-  const w = toPx(b.right - b.left)
-  const h = toPx(b.bottom - b.top)
-  const scale = Math.min(width / w, height / h) * MARGIN
-  const midX = toPx(b.left + b.right) / 2
-  const midY = toPx(b.top + b.bottom) / 2
-  return { scale, offX: width / 2 - midX * scale, offY: height / 2 - midY * scale }
+  x1 = Math.max(x1 - VIEW_PAD, toPx(b.left)); x2 = Math.min(x2 + VIEW_PAD, toPx(b.right))
+  y1 = Math.max(y1 - VIEW_PAD, toPx(b.top)); y2 = Math.min(y2 + VIEW_PAD, toPx(b.bottom))
+  return { cx: (x1 + x2) / 2, cy: (y1 + y2) / 2, w: x2 - x1, h: y2 - y1 }
 }
 
-export function drawGame(ctx: CanvasRenderingContext2D, s: GameState, stage: Stage, debug: boolean): void {
+// Moves a view fraction t of the way to a target (the app eases the camera with this each frame).
+export function lerpView(a: View, b: View, t: number): View {
+  const l = (u: number, v: number) => u + (v - u) * t
+  return { cx: l(a.cx, b.cx), cy: l(a.cy, b.cy), w: l(a.w, b.w), h: l(a.h, b.h) }
+}
+
+// Fits a view inside the canvas (whole view visible, centred).
+export function viewCamera(v: View, width: number, height: number): Camera {
+  const scale = Math.min(width / v.w, height / v.h)
+  return { scale, offX: width / 2 - v.cx * scale, offY: height / 2 - v.cy * scale }
+}
+
+
+// view defaults to the follow camera's target; the app passes an eased one.
+export function drawGame(ctx: CanvasRenderingContext2D, s: GameState, stage: Stage, debug: boolean, view: View = focusView(stage, s)): void {
   const { width, height } = ctx.canvas
-  const cam = computeCamera(stage, width, height)
+  const cam = viewCamera(view, width, height)
   ctx.save()
   ctx.setTransform(1, 0, 0, 1, 0, 0)
   ctx.fillStyle = '#14161c'

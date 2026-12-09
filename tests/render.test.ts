@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { computeCamera, drawGame, limbPoints } from '../src/render/draw'
+import { drawGame, focusView, limbPoints, viewCamera } from '../src/render/draw'
 import { drawHud, MOVE_NAMES } from '../src/render/hud'
 import { CHARACTERS } from '../src/characters'
 import { MOVE_IDS } from '../src/characters/types'
@@ -58,8 +58,8 @@ test('HUD banner: winner, draw', () => {
 test('world-space labels are sized in screen pixels (font divided by the camera scale)', () => {
   const s = createGame(['bruiser', 'bruiser'], 3, 1)
   const { ctx, calls } = fakeCtx(1280, 720)
-  const scale = computeCamera(MAIN_STAGE, 1280, 720).scale
-  expect(scale).toBeLessThan(1) // so an unscaled 16px label would render smaller than 16px
+  const scale = viewCamera(focusView(MAIN_STAGE, s), 1280, 720).scale
+  expect(scale).not.toBe(1) // so an unscaled label would render at the wrong size
   drawGame(ctx, s, MAIN_STAGE, true)
   expect(calls).toContain(`font=bold ${16 / scale}px sans-serif`)
   expect(calls).toContain(`font=${11 / scale}px monospace`)
