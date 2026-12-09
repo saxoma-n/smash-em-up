@@ -7,6 +7,7 @@ import type { GameState, PlayerState } from '../sim/types'
 // Rendering only reads sim state; nothing here writes to it.
 
 export const PLAYER_COLORS = ['#ff5a5a', '#4aa3ff', '#ffd84a', '#5de08a']
+const HITBOX_RED = '#ff3c3c'
 const MARGIN = 0.92 // fraction of the canvas the blast-zone-bounded stage may fill
 
 export interface Camera { scale: number; offX: number; offY: number }
@@ -57,6 +58,7 @@ export function drawGame(ctx: CanvasRenderingContext2D, s: GameState, stage: Sta
 
   for (const p of s.players) if (p.status !== 'dead') drawPlayer(ctx, p, debug, cam.scale)
   if (debug) for (const p of s.players) if (p.status !== 'dead' && p.respawn === 0) drawBoxes(ctx, p, cam.scale)
+  drawProjectiles(ctx, s, debug, cam.scale)
   ctx.restore()
 
   if (debug) {
@@ -110,6 +112,24 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolea
   ctx.restore()
 }
 
+// Projectiles: a disc in the owner's character colour at the box centre; with debug, the hitbox
+// outlined in the move-hitbox red.
+function drawProjectiles(ctx: CanvasRenderingContext2D, s: GameState, debug: boolean, scale: number): void {
+  ctx.save()
+  ctx.lineWidth = 2 / scale
+  ctx.strokeStyle = HITBOX_RED
+  for (const pr of s.projectiles) {
+    const def = CHARACTERS[s.players[pr.owner].charId]
+    const { w, h } = def.projectiles![pr.kind]
+    ctx.fillStyle = def.color
+    ctx.beginPath()
+    ctx.arc(toPx(pr.x), toPx(pr.y), toPx(w) / 2, 0, Math.PI * 2)
+    ctx.fill()
+    if (debug) ctx.strokeRect(toPx(pr.x - w / 2), toPx(pr.y - h / 2), toPx(w), toPx(h))
+  }
+  ctx.restore()
+}
+
 // Debug overlay. Geometry matches sim/combat.ts: p.x/p.y are the feet, the body centre is
 // (x, y - height/2), and a hitbox centre is the body centre + (facing * hb.x, hb.y).
 function drawBoxes(ctx: CanvasRenderingContext2D, p: PlayerState, scale: number): void {
@@ -121,7 +141,7 @@ function drawBoxes(ctx: CanvasRenderingContext2D, p: PlayerState, scale: number)
   const w = toPx(def.stats.width)
   const h = toPx(def.stats.height)
   ctx.strokeRect(toPx(p.x) - w / 2, toPx(cy) - h / 2, w, h)
-  ctx.strokeStyle = '#ff3c3c'
+  ctx.strokeStyle = HITBOX_RED
   ctx.fillStyle = 'rgba(255, 60, 60, 0.3)'
   for (const hb of activeHitboxes(p, def)) {
     const bx = toPx(p.x + p.facing * hb.x)

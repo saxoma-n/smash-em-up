@@ -1,6 +1,9 @@
 import { expect, test } from 'vitest'
 import { computeCamera, drawGame } from '../src/render/draw'
-import { drawHud } from '../src/render/hud'
+import { drawHud, MOVE_NAMES } from '../src/render/hud'
+import { CHARACTERS } from '../src/characters'
+import { MOVE_IDS } from '../src/characters/types'
+import { toPx } from '../src/sim/fixed'
 import { MAIN_STAGE } from '../src/sim/stage'
 import { cloneState, createGame, checksum } from '../src/sim/state'
 import { step } from '../src/sim/step'
@@ -60,4 +63,69 @@ test('world-space labels are sized in screen pixels (font divided by the camera 
   drawGame(ctx, s, MAIN_STAGE, true)
   expect(calls).toContain(`font=bold ${16 / scale}px sans-serif`)
   expect(calls).toContain(`font=${11 / scale}px monospace`)
+})
+
+// A game with a gecko glob in flight.
+function withGlob() {
+  let s = createGame(['gecko', 'bruiser'], 1, 3, { training: true })
+  const sp: FrameInput = { buttons: BTN.SPECIAL, sx: 0, sy: 0 }
+  for (let i = 0; i < 90; i++) s = step(s, [NEUTRAL, NEUTRAL], [NEUTRAL, NEUTRAL])
+  s = step(s, [sp, NEUTRAL], [NEUTRAL, NEUTRAL])
+  for (let i = 0; i < 30 && s.projectiles.length === 0; i++) s = step(s, [NEUTRAL, NEUTRAL], [NEUTRAL, NEUTRAL])
+  expect(s.projectiles.length).toBe(1)
+  return s
+}
+
+test('projectiles are drawn at their position; F3 overlay outlines their hitbox', () => {
+  const s = withGlob()
+  const pr = s.projectiles[0]
+  const { w, h } = CHARACTERS.gecko.projectiles![0]
+  const arc = `arc(${toPx(pr.x)},${toPx(pr.y)},${toPx(w) / 2},0,${Math.PI * 2})`
+  const box = `strokeRect(${toPx(pr.x - w / 2)},${toPx(pr.y - h / 2)},${toPx(w)},${toPx(h)})`
+  const plain = fakeCtx(); drawGame(plain.ctx, s, MAIN_STAGE, false)
+  expect(plain.calls).toContain(arc)
+  expect(plain.calls).not.toContain(box)
+  const dbg = fakeCtx(); drawGame(dbg.ctx, s, MAIN_STAGE, true)
+  expect(dbg.calls).toContain(arc)
+  expect(dbg.calls).toContain(box)
+})
+
+test('training HUD: both percents, last hit name and damage, no stock icons, no banner', () => {
+  const s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
+  s.players[1].percent = 16
+  s.lastHit = { attacker: 0, target: 1, move: 'fsmash', damage: 16 }
+  const stockIcon = (c: string) => c.startsWith('fillRect')
+  const { ctx, calls } = fakeCtx()
+  drawHud(ctx, s)
+  expect(calls.some(c => c.includes('Last hit: forward smash 16%'))).toBe(true)
+  expect(calls.some(c => c.startsWith('fillText(0%'))).toBe(true)
+  expect(calls.some(c => c.startsWith('fillText(16%'))).toBe(true)
+  expect(calls.filter(stockIcon)).toEqual([])
+  expect(calls.some(c => c.includes('wins') || c.includes('Draw'))).toBe(false)
+
+  const none = fakeCtx(); drawHud(none.ctx, { ...s, lastHit: null })
+  expect(none.calls.some(c => c.includes('Last hit: -'))).toBe(true)
+  const raw = fakeCtx(); drawHud(raw.ctx, { ...s, lastHit: { attacker: 0, target: 1, move: 'mystery', damage: 3 } })
+  expect(raw.calls.some(c => c.includes('Last hit: mystery 3%'))).toBe(true)
+  // versus keeps stock icons and shows no last-hit line
+  const vs = fakeCtx(); drawHud(vs.ctx, { ...s, training: false })
+  expect(vs.calls.filter(stockIcon).length).toBe(2)
+  expect(vs.calls.some(c => c.includes('Last hit'))).toBe(false)
+})
+
+test('MOVE_NAMES has a readable name for every MOVE_ID and dspecialLand', () => {
+  for (const id of [...MOVE_IDS, 'smash', 'special', 'dspecialLand']) {
+    expect(MOVE_NAMES[id], id).toMatch(/^[a-z][a-z ]+$/)
+  }
+  expect(MOVE_NAMES.fsmash).toBe('forward smash')
+  expect(MOVE_NAMES.dspecialLand).toBe('ground pound shockwave')
+  expect(new Set(Object.values(MOVE_NAMES)).size).toBe(Object.keys(MOVE_NAMES).length)
+})
+
+test('renderer never mutates state with projectiles live', () => {
+  const s = withGlob()
+  s.lastHit = { attacker: 0, target: 1, move: 'nair', damage: 2 }
+  const snapshot = JSON.stringify(s)
+  for (const debug of [false, true]) { const { ctx } = fakeCtx(); drawGame(ctx, s, MAIN_STAGE, debug); drawHud(ctx, s) }
+  expect(JSON.stringify(s)).toBe(snapshot)
 })
