@@ -94,6 +94,14 @@ test('a negative vy key lifts a grounded player off the ground that frame', () =
   expect(p.vy).toBe(-f(3))
 })
 
+test('a vy key >= 0 on the ground does not lift the player', () => {
+  const p = player(0, 0, true)
+  begin(p, 'fast'); tick(p)
+  expect(p.grounded).toBe(true)
+  expect(p.y).toBe(0)
+  expect(p.vy).toBe(0)
+})
+
 test('no motion once a hit interrupts the move (moveId null)', () => {
   const p = player(f(-500), f(-300), false)
   begin(p, 'fast'); tick(p)
@@ -101,6 +109,12 @@ test('no motion once a hit interrupts the move (moveId null)', () => {
   applyMovement(p, NEUTRAL, NEUTRAL, MOVER, MAIN_STAGE)
   expect(p.vy).toBe(st.gravity)
   expect(p.vx).toBe(f(3))
+  // gated on moveId itself, not only on status: no key applies with moveId null
+  const q = player(f(-500), f(-300), false)
+  begin(q, 'fast'); tick(q)
+  q.moveId = null; q.vy = 0
+  applyMovement(q, NEUTRAL, NEUTRAL, MOVER, MAIN_STAGE)
+  expect(q.vy).toBe(st.gravity)
 })
 
 test('landing mid-move with onLand switches to that move at statusFrame 0 with empty hitIds, no landingLag skip', () => {
@@ -141,4 +155,6 @@ test('validation rejects unsorted motion frames and an onLand naming a missing m
   expect(() => validateCharacters(withMove(base([{ frame: 3 }, { frame: 1 }])))).toThrow(/motion/)
   expect(() => validateCharacters(withMove(base([{ frame: 2 }, { frame: 2 }])))).toThrow(/motion/)
   expect(() => validateCharacters(withMove(base(undefined, { onLand: 'nope' })))).toThrow(/onLand/)
+  expect(() => validateCharacters(withMove(base([{ frame: -1 }])))).toThrow(/motion/)
+  expect(() => validateCharacters(withMove(base([{ frame: 1.5 }])))).toThrow(/motion/)
 })

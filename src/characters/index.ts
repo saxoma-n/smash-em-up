@@ -18,6 +18,7 @@ export function validateCharacters(chars: Record<string, CharacterDef>): void {
         throw new Error(`character ${key}: move ${moveId} spawn.kind ${m.spawn.kind} does not index projectiles`)
       }
       m.motion?.forEach((k, i) => {
+        if (!(Number.isInteger(k.frame) && k.frame >= 0)) throw new Error(`character ${key}: move ${moveId} motion frame must be a non-negative integer, got ${k.frame}`)
         if (i > 0 && !(k.frame > m.motion![i - 1].frame)) throw new Error(`character ${key}: move ${moveId} motion frames must be strictly ascending`)
       })
       if (m.onLand !== undefined && !c.moves[m.onLand]) throw new Error(`character ${key}: move ${moveId} onLand names missing move ${m.onLand}`)

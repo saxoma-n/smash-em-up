@@ -187,7 +187,7 @@ test('dash attack only at full run speed with the stick held forward; flick is s
   expect(selectMove(r, inp(BTN.ATTACK | BTN.RIGHT), inp(BTN.RIGHT), ALL)).toBe('ftilt')
 })
 
-test('airborne direction relative to facing picks fair/bair/uair/dair/nair; keyboard diagonals are vertical', () => {
+test('airborne direction relative to facing picks fair/bair/uair/dair/nair; stick diagonals with |sy| > |sx| are vertical', () => {
   const p = player(false)
   expect(selectMove(p, inp(BTN.ATTACK | BTN.RIGHT), NEUTRAL, ALL)).toBe('fair')
   expect(selectMove(p, inp(BTN.ATTACK | BTN.LEFT), NEUTRAL, ALL)).toBe('bair')

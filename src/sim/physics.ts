@@ -135,6 +135,7 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
       p.jumpsLeft = st.maxJumps
       p.upSpecialUsed = 0
       // Landing mid-move with onLand switches moves (fresh hitIds, so it can hit the same targets).
+      // `move` still names the old move below; nothing after this reads it this frame.
       if (move?.onLand !== undefined) {
         p.moveId = move.onLand
         p.statusFrame = 0
