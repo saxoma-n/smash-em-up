@@ -389,3 +389,17 @@ test('every smash (and only smashes) can charge; charge resets when the next mov
   expect(g.players[0].moveId).toBe('jab')
   expect(g.players[0].charge).toBe(0)
 })
+
+test('dair hits a standing bruiser when started 50 to 130 px above it (no hand-placed target)', () => {
+  for (const h of [50, 70, 90, 110, 130]) {
+    let s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
+    const [p, t] = s.players
+    Object.assign(t, { x: 0, y: 0, vx: 0, vy: 0, grounded: true, onPlatform: 0, status: 'idle', invuln: 0 })
+    Object.assign(p, { x: f(10), y: -f(h), vx: 0, vy: 0, grounded: false, onPlatform: -1, status: 'fall', facing: 1, invuln: 0 })
+    s = step(s, [kb('KeyK'), NEUTRAL], N2)
+    expect(s.players[0].moveId, `h${h}`).toBe('dair')
+    for (let i = 0; i < 40 && s.players[1].percent === 0; i++) s = step(s, N2, N2)
+    expect(s.players[1].percent, `h${h}`).toBe(G.moves.dair.hitboxes[0].damage)
+    expect(s.players[1].vy, `h${h}`).toBeGreaterThanOrEqual(0) // spiked down (into the ground)
+  }
+})

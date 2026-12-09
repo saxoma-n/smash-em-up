@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { computeCamera, drawGame } from '../src/render/draw'
+import { computeCamera, drawGame, limbPoints } from '../src/render/draw'
 import { drawHud, MOVE_NAMES } from '../src/render/hud'
 import { CHARACTERS } from '../src/characters'
 import { MOVE_IDS } from '../src/characters/types'
@@ -128,4 +128,34 @@ test('renderer never mutates state with projectiles live', () => {
   const snapshot = JSON.stringify(s)
   for (const debug of [false, true]) { const { ctx } = fakeCtx(); drawGame(ctx, s, MAIN_STAGE, debug); drawHud(ctx, s) }
   expect(JSON.stringify(s)).toBe(snapshot)
+})
+
+test('attack limb: winds up behind, reaches each active hitbox, eases back, none when idle', () => {
+  const def = CHARACTERS.gecko
+  const p = createGame(['gecko', 'bruiser'], 1, 1).players[0]
+  p.facing = 1
+  expect(limbPoints(p, def)).toEqual([])
+  const fs = def.moves.fsmash
+  p.status = 'attack'; p.moveId = 'fsmash'
+  p.statusFrame = fs.startup - 1
+  const wind = limbPoints(p, def)
+  expect(wind.length).toBe(1)
+  expect(wind[0].x).toBeLessThan(0) // pulled back, away from the facing side
+  p.statusFrame = fs.startup
+  expect(limbPoints(p, def)).toEqual([{ x: toPx(fs.hitboxes[0].x), y: toPx(fs.hitboxes[0].y) }])
+  p.facing = -1
+  expect(limbPoints(p, def)[0].x).toBe(-toPx(fs.hitboxes[0].x)) // mirrored
+  p.statusFrame = fs.startup + fs.active + fs.endlag - 1
+  expect(Math.abs(limbPoints(p, def)[0].x)).toBeLessThan(toPx(fs.hitboxes[0].x)) // easing back
+  // charging holds the wound-up pose
+  p.facing = 1; p.statusFrame = fs.chargeFrame!; p.charge = 10
+  expect(limbPoints(p, def)[0].x).toBeLessThan(0)
+  // dsmash reaches both sides at once
+  p.moveId = 'dsmash'; p.charge = 0; p.statusFrame = def.moves.dsmash.startup
+  const ds = limbPoints(p, def)
+  expect(ds.length).toBe(2)
+  expect(Math.sign(ds[0].x)).toBe(-Math.sign(ds[1].x))
+  // a projectile move points at its spawn point
+  p.moveId = 'nspecial'; p.statusFrame = def.moves.nspecial.startup
+  expect(limbPoints(p, def)).toEqual([{ x: toPx(def.moves.nspecial.spawn!.x), y: toPx(def.moves.nspecial.spawn!.y) }])
 })

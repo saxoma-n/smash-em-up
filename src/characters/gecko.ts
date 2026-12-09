@@ -83,7 +83,7 @@ export const GECKO: CharacterDef = {
     // Upward flip-kick.
     uair: { startup: 6, active: 4, endlag: 14, landingLag: 7, movable: true, hitboxes: [hb(0, -30, 40, 24, 9, 3.5, 5.5, 85, 14, 6, 9)] },
     // Stomp: slow, spikes straight down.
-    dair: { startup: 14, active: 3, endlag: 20, landingLag: 16, movable: true, hitboxes: [hb(0, 26, 24, 20, 12, 3, 5, 270, 18, 14, 16)] },
+    dair: { startup: 8, active: 8, endlag: 18, landingLag: 14, movable: true, hitboxes: [hb(0, 22, 32, 30, 12, 3, 5, 270, 18, 8, 15)] },
     // Spits an arcing glob (projectiles[0]).
     nspecial: { startup: 12, active: 1, endlag: 22, hitboxes: [], spawn: { frame: 12, kind: 0, x: f(18), y: f(-4) } },
     // Scrambling charge: holds a forward speed, half gravity (cannot stall or gain height).

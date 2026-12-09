@@ -1,4 +1,4 @@
-import { CHARACTERS } from '../characters'
+import { CHARACTERS, type CharacterDef } from '../characters'
 import { toPx } from '../sim/fixed'
 import { activeHitboxes } from '../sim/moves'
 import type { Stage } from '../sim/stage'
@@ -70,6 +70,27 @@ export function drawGame(ctx: CanvasRenderingContext2D, s: GameState, stage: Sta
   }
 }
 
+// Attack animation: limb end points (world px, relative to the body centre, facing applied), read
+// from the move data. Wind-up pulls back away from the first hitbox (held there while charging),
+// active frames reach into every live hitbox (or the projectile spawn point), end lag eases back.
+export function limbPoints(p: PlayerState, def: CharacterDef): { x: number; y: number }[] {
+  if (p.status !== 'attack' || p.moveId === null) return []
+  const m = def.moves[p.moveId]
+  if (!m) return []
+  const toward = (x: number, y: number) => ({ x: p.facing * toPx(x) + 0, y: toPx(y) + 0 })
+  const live = activeHitboxes(p, def)
+  if (live.length > 0) return live.map(h => toward(h.x, h.y))
+  const aim = m.hitboxes[0] ?? m.spawn
+  if (!aim) return []
+  const f = p.statusFrame
+  const tgt = toward(aim.x, aim.y)
+  if (f >= m.startup && f < m.startup + m.active) return [tgt]
+  const charging = p.charge > 0 && f === m.chargeFrame
+  const k = charging ? -0.5 : f < m.startup ? (-0.5 * (f + 1)) / m.startup : 1 - (f - m.startup - m.active + 1) / (m.endlag + 1)
+  const shake = charging ? (p.charge % 4 < 2 ? 1 : -1) : 0
+  return [{ x: tgt.x * k + shake, y: tgt.y * k }]
+}
+
 // Labels are drawn in world space, so font sizes are divided by scale to stay readable on screen.
 function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolean, scale: number): void {
   const def = CHARACTERS[p.charId]
@@ -86,6 +107,23 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolea
   // Facing marker: a small dark "eye" on the facing side.
   ctx.fillStyle = '#111'
   ctx.fillRect(x + p.facing * w * 0.2 - 3, y - h * 0.8, 6, 6)
+  // Attack limbs: a dark-edged stroke in the character colour with a fist at the end.
+  ctx.lineCap = 'round'
+  for (const pt of limbPoints(p, def)) {
+    const cy = y - h / 2
+    for (const [color, width] of [['#111', 12], [def.color, 7]] as const) {
+      ctx.strokeStyle = color
+      ctx.lineWidth = width
+      ctx.beginPath()
+      ctx.moveTo(x, cy)
+      ctx.lineTo(x + pt.x, cy + pt.y)
+      ctx.stroke()
+    }
+    ctx.fillStyle = '#111'
+    ctx.beginPath()
+    ctx.arc(x + pt.x, cy + pt.y, 7, 0, Math.PI * 2)
+    ctx.fill()
+  }
   // Player-colour outline, so identical characters stay distinguishable.
   ctx.strokeStyle = PLAYER_COLORS[p.id % PLAYER_COLORS.length]
   ctx.lineWidth = 3
