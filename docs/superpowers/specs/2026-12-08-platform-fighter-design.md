@@ -16,7 +16,7 @@ A browser platform fighter where the roster is the owner and their friends. Up t
 - Mobile touch controls.
 
 ## Anti-goals
-- Not a copy of Nintendo's characters, names, art, music or stage.
+- Not a copy of Nintendo's names, art, music or stage. Movesets and numbers are fine and legal to copy.
 - No game server or paid infrastructure.
 - Must not desync silently: a desync should be detected and surfaced.
 
