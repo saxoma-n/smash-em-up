@@ -13,7 +13,7 @@ The owner wants a playtest page to judge whether the engine can express a full, 
   - Specials: neutral = projectile; side = dash/charge move; up = recovery (once per airtime, reset on landing or ledge grab); down = ground pound (air stall, then fast dive with a landing shockwave).
 - Training mode, now the default page: P1 = gecko on keyboard; dummy = `bruiser` that stands still (our own call; a key toggles dummy shield). Infinite stocks, no match end. Key resets the dummy's percent and position and clears projectiles. HUD shows both percents and the last hit landed (move name, damage) so numbers can be compared.
 - A controls + move list footer under the canvas: every key, how to input tilts vs smashes vs aerial directions vs each special.
-- `?players=2|3|4` still starts the versus mode with the old rules.
+- Local versus (`?players=`) was removed (owner decision, 2026-12-09): one player per browser; multiplayer will be online only.
 
 ## Non-goals
 Grabs/throws, charged smashes, rolls/air dodge, AI dummy, online play, a second new character.

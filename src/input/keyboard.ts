@@ -7,21 +7,16 @@ interface Layout {
   cLeft: string; cRight: string; cUp: string; cDown: string
 }
 
-export const KEY_LAYOUTS: readonly [Layout, Layout] = [
-  {
-    left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', attack: 'KeyO', special: 'KeyU', shield: 'KeyH',
-    cLeft: 'KeyJ', cRight: 'KeyL', cUp: 'KeyI', cDown: 'KeyK',
-  },
-  {
-    left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', jump: 'Enter', attack: 'Comma', special: 'Period', shield: 'Slash',
-    cLeft: 'Numpad4', cRight: 'Numpad6', cUp: 'Numpad8', cDown: 'Numpad5',
-  },
-]
+// One player per browser: the local player's keys.
+export const KEY_LAYOUT: Readonly<Layout> = {
+  left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', jump: 'Space', attack: 'KeyO', special: 'KeyU', shield: 'KeyH',
+  cLeft: 'KeyJ', cRight: 'KeyL', cUp: 'KeyI', cDown: 'KeyK',
+}
 
 // Page-level keys (not player input): hitbox overlay, training dummy reset, dummy shield toggle.
 export const UI_KEYS = { debug: 'F3', reset: 'KeyR', dummyShield: 'KeyT' } as const
 
-export const GAME_KEYS: ReadonlySet<string> = new Set(KEY_LAYOUTS.flatMap(l => Object.values(l)))
+export const GAME_KEYS: ReadonlySet<string> = new Set(Object.values(KEY_LAYOUT))
 
 const FULL = 127
 const DIAGONAL_X = 90 // horizontal magnitude when a vertical key is also held
@@ -34,8 +29,8 @@ const DIAGONAL_X = 90 // horizontal magnitude when a vertical key is also held
 // sx = +-90 alone (physics.horizontal only reads the sign past its dead zone, so running is
 // unaffected), while the vertical key keeps its button and sy = +-127: vertical wins ties and
 // UP+attack gives utilt. Otherwise every direction is a full +-127 with its button bit.
-export function readKeyboard(player: 0 | 1, keys: ReadonlySet<string>): FrameInput {
-  const k = KEY_LAYOUTS[player]
+export function readKeyboard(keys: ReadonlySet<string>): FrameInput {
+  const k = KEY_LAYOUT
   const dx = (keys.has(k.right) ? 1 : 0) - (keys.has(k.left) ? 1 : 0)
   const dy = (keys.has(k.down) ? 1 : 0) - (keys.has(k.up) ? 1 : 0) // +y = down
   let buttons = 0

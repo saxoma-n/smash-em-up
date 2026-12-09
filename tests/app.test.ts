@@ -1,23 +1,12 @@
 /// <reference types="vite/client" />
 import { expect, test } from 'vitest'
-import { parseMode, dummyInput } from '../src/app/mode'
+import { dummyInput } from '../src/app/mode'
 import { MOVE_IDS } from '../src/characters/types'
-import { KEY_LAYOUTS, UI_KEYS } from '../src/input/keyboard'
+import { KEY_LAYOUT, UI_KEYS } from '../src/input/keyboard'
 import { controlsHtml, keyLabel } from '../src/render/controls'
 import { MOVE_NAMES } from '../src/render/hud'
 import { BTN, NEUTRAL } from '../src/sim/types'
 import indexHtml from '../index.html?raw'
-
-test('parseMode: default and invalid -> training; ?players=N -> versus clamped 2..4', () => {
-  expect(parseMode('')).toEqual({ training: true })
-  expect(parseMode('?players=abc')).toEqual({ training: true })
-  expect(parseMode('?players=')).toEqual({ training: true })
-  expect(parseMode('?foo=1')).toEqual({ training: true })
-  expect(parseMode('?players=3')).toEqual({ training: false, players: 3 })
-  expect(parseMode('?players=9')).toEqual({ training: false, players: 4 })
-  expect(parseMode('?players=1')).toEqual({ training: false, players: 2 })
-  expect(parseMode('?players=2')).toEqual({ training: false, players: 2 })
-})
 
 test('dummyInput is NEUTRAL, or SHIELD held when toggled', () => {
   expect(dummyInput(false)).toEqual(NEUTRAL)
@@ -26,7 +15,7 @@ test('dummyInput is NEUTRAL, or SHIELD held when toggled', () => {
 
 test('footer lists every P1 key and every UI key, labelled from keyboard.ts', () => {
   const html = controlsHtml()
-  for (const code of [...Object.values(KEY_LAYOUTS[0]), ...Object.values(UI_KEYS)]) expect(html, code).toContain(keyLabel(code))
+  for (const code of [...Object.values(KEY_LAYOUT), ...Object.values(UI_KEYS)]) expect(html, code).toContain(keyLabel(code))
   expect(keyLabel('KeyF')).toBe('F')
   expect(keyLabel('Comma')).toBe(',')
   expect(keyLabel('Period')).toBe('.')
@@ -36,7 +25,7 @@ test('footer lists every P1 key and every UI key, labelled from keyboard.ts', ()
   expect(keyLabel('ArrowLeft')).toBe('←')
   expect(keyLabel('ArrowUp')).toBe('↑')
   expect(keyLabel('F3')).toBe('F3')
-  expect(html).toContain('?players=2')
+  expect(html).not.toContain('?players')
 })
 
 test('footer explains every move by name (tilts, smashes, dash attack, aerials, all four specials)', () => {

@@ -100,7 +100,7 @@ test('through step: dsmash launches a bruiser standing behind gecko away from ge
 // ---- Task 6: aerials, specials, end to end ----
 
 const EMPTY: Stage = { platforms: [], blast: { left: f(-5000), right: f(5000), top: f(-5000), bottom: f(5000) }, spawns: [] }
-const kb = (...keys: string[]) => readKeyboard(0, new Set(keys))
+const kb = (...keys: string[]) => readKeyboard(new Set(keys))
 const N2 = [NEUTRAL, NEUTRAL]
 
 // Gecko (player 0) landed on the main stage, idle, facing right; bruiser far away.

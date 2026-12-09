@@ -1,4 +1,4 @@
-import { KEY_LAYOUTS, UI_KEYS } from '../input/keyboard'
+import { KEY_LAYOUT, UI_KEYS } from '../input/keyboard'
 import { MOVE_NAMES } from './hud'
 
 const NAMED: Record<string, string> = {
@@ -15,7 +15,7 @@ export function keyLabel(code: string): string {
 
 // Footer HTML for training mode, generated from the P1 layout and UI keys so it cannot drift.
 export function controlsHtml(): string {
-  const k = KEY_LAYOUTS[0]
+  const k = KEY_LAYOUT
   const key = (code: string) => `<kbd>${keyLabel(code)}</kbd>`
   const [L, R, U, D, J, A, S, SH] = [k.left, k.right, k.up, k.down, k.jump, k.attack, k.special, k.shield].map(key)
   const [CL, CR, CU, CD] = [k.cLeft, k.cRight, k.cUp, k.cDown].map(key)
@@ -56,7 +56,6 @@ export function controlsHtml(): string {
     row('Reset the dummy', key(UI_KEYS.reset)),
     row("Toggle the dummy's shield", key(UI_KEYS.dummyShield)),
     row('Show hitboxes', key(UI_KEYS.debug)),
-    row('Versus instead', '<code>?players=2</code> (or 3, 4) in the URL'),
   ]
   const table = (title: string, rows: string[]) => `<section><h3>${title}</h3><table>${rows.join('')}</table></section>`
   return table('Basics', basics) + table('Ground attacks', ground) + table('Air attacks', air) + table('Specials', specials) + table('Training', training)

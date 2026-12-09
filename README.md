@@ -17,20 +17,14 @@ The page opens in **training mode**: P1 plays Gecko on the keyboard against a Br
 
 Training keys: `R` resets the dummy, `T` toggles the dummy's shield, `F3` shows hitboxes.
 
-Add `?players=2|3|4` to the URL for local versus instead (all Bruiser, 3 stocks).
-
-| Action  | P1    | P2    |
-|---------|-------|-------|
-| Left stick (move, aim specials) | W A S D | Arrow keys |
-| Right stick (smash on ground, aerial in air) | I J K L | Numpad 8 4 5 6 |
-| Jump    | Space | Enter |
-| A button (jab, tilts, neutral air) | O | , (comma) |
-| B button (specials) | U | . (period) |
-| Shield  | H     | / (slash) |
-
-Other keys: `F3` toggles the debug hitbox overlay; in versus, `R` restarts after a match ends.
-
-Gamepads fill the slots after the keyboard players (P1 and P2 are always keyboard), so use `?players=3` or `?players=4` to play with pads. Standard mapping: left stick or d-pad to move, right stick for smashes and aerials, A attack, B special, X or Y jump, bumpers or triggers shield.
+| Action  | Key |
+|---------|-----|
+| Left stick (move, aim specials) | W A S D |
+| Right stick (smash on ground, aerial in air) | I J K L |
+| Jump    | Space |
+| A button (jab, tilts, neutral air) | O |
+| B button (specials) | U |
+| Shield  | H |
 
 ## Deploy
 
