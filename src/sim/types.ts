@@ -55,4 +55,9 @@ export interface GameState {
   winner: number | null // -1 = draw
   over: boolean
   projectiles: Projectile[] // in spawn order
+  training: boolean // training mode: KOs cost no stock and the match never ends
+  lastHit: LastHit | null // the latest unshielded hit applied (training HUD readout)
 }
+
+// One applied hit. move is the attacker's moveId, or ProjectileDef.move for a projectile hit.
+export interface LastHit { attacker: number; target: number; move: string; damage: number }

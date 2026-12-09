@@ -1,9 +1,9 @@
 import { CHARACTERS } from '../characters'
 import { createRng } from './rng'
 import { MAIN_STAGE } from './stage'
-import type { GameState, PlayerState, Projectile } from './types'
+import type { GameState, LastHit, PlayerState, Projectile } from './types'
 
-export function createGame(charIds: string[], stocks: number, seed: number): GameState {
+export function createGame(charIds: string[], stocks: number, seed: number, opts: { training?: boolean } = {}): GameState {
   if (charIds.length < 2 || charIds.length > 4) throw new Error(`createGame needs 2 to 4 players, got ${charIds.length}`)
   const spawns = MAIN_STAGE.spawns
   const players: PlayerState[] = charIds.map((charId, i) => {
@@ -17,7 +17,18 @@ export function createGame(charIds: string[], stocks: number, seed: number): Gam
       percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [], ledgeCooldown: 0, upSpecialUsed: 0,
     }
   })
-  return { frame: 0, rng: createRng(seed), players, winner: null, over: false, projectiles: [] }
+  return { frame: 0, rng: createRng(seed), players, winner: null, over: false, projectiles: [], training: opts.training ?? false, lastHit: null }
+}
+
+// Training: puts every player but P1 back as createGame would make it (same characters and stocks),
+// and clears projectiles and lastHit. Pure: P1, frame, rng and training carry over unchanged.
+export function resetDummy(s: GameState): GameState {
+  const r = cloneState(s)
+  const fresh = createGame(s.players.map(p => p.charId), s.players[0].stocks, 0, { training: s.training })
+  r.players = r.players.map((p, i) => (i === 0 ? p : fresh.players[i]))
+  r.projectiles = []
+  r.lastHit = null
+  return r
 }
 
 // State is plain data, so a JSON round trip is a correct deep copy.
@@ -68,6 +79,14 @@ const PROJECTILE_MIXERS: { [K in keyof Projectile]-?: (v: Projectile[K], mix: Mi
 }
 const PROJECTILE_KEYS = Object.keys(PROJECTILE_MIXERS) as (keyof Projectile)[]
 
+const LAST_HIT_MIXERS: { [K in keyof LastHit]-?: (v: LastHit[K], mix: Mix, mixStr: MixStr) => void } = {
+  attacker: (v, mix) => mix(v),
+  target: (v, mix) => mix(v),
+  move: (v, _, mixStr) => mixStr(v),
+  damage: (v, mix) => mix(v),
+}
+const LAST_HIT_KEYS = Object.keys(LAST_HIT_MIXERS) as (keyof LastHit)[]
+
 // Same guard for GameState: a new top-level field without a mixer is a compile error.
 const GAME_MIXERS: { [K in keyof GameState]-?: (v: GameState[K], mix: Mix, mixStr: MixStr) => void } = {
   frame: (v, mix) => mix(v),
@@ -81,6 +100,11 @@ const GAME_MIXERS: { [K in keyof GameState]-?: (v: GameState[K], mix: Mix, mixSt
   projectiles: (v, mix) => {
     mix(v.length)
     for (const pr of v) for (const k of PROJECTILE_KEYS) PROJECTILE_MIXERS[k](pr[k] as never, mix)
+  },
+  training: (v, mix) => mix(v ? 1 : 0),
+  lastHit: (v, mix, mixStr) => {
+    if (v === null) { mix(-1); return }
+    for (const k of LAST_HIT_KEYS) LAST_HIT_MIXERS[k](v[k] as never, mix, mixStr)
   },
 }
 const GAME_KEYS = Object.keys(GAME_MIXERS) as (keyof GameState)[]

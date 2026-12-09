@@ -54,7 +54,7 @@ export function hitKey(target: number, group: number): number {
 
 // shielded is read before any hit applies, so a shield broken this frame still absorbs every
 // hit of the frame (order-independent). facing is the launch direction (attacker's or projectile's).
-interface Hit { facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean }
+interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean }
 
 // Detects all hits from the pre-frame state, then applies them, so the result does not depend on
 // player order (a player hit this frame still lands its own active hitbox; knockback uses each
@@ -86,7 +86,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       // Recorded before any hit applies, so an attacker interrupted by a same-frame hit ends with
       // empty hitIds whatever the player order.
       attacker.hitIds.push(hitKey(target.id, hb.group))
-      hits.push({ facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield' })
+      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield' })
     }
   }
   const spent = new Set<number>() // indexes of projectiles that hit something this frame
@@ -96,11 +96,14 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       if (target.id === pr.owner || outOfPlay(target) || target.invuln > 0) continue
       const ts = defs[target.charId].stats
       if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, target.y - (ts.height >> 1), ts.width, ts.height)) continue
-      hits.push({ facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield' })
+      hits.push({ attacker: pr.owner, move: pd.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield' })
       spent.add(i)
     }
   })
-  for (const { facing, target, hb, kb, shielded } of hits) {
+  // lastHit reports one of this frame's unshielded hits, chosen independently of player order:
+  // highest target id, then highest attacker id, then projectile hits (in array order) over melee.
+  let lastRank = -1
+  for (const { attacker, move, projectile, facing, target, hb, kb, shielded } of hits) {
     if (shielded) {
       // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of
       // damage, and breaks (60-frame stun, see defense.ts) when it reaches 0.
@@ -109,6 +112,8 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       continue
     }
     target.percent += hb.damage
+    const rank = target.id * 32 + attacker * 2 + (projectile ? 1 : 0)
+    if (rank >= lastRank) { lastRank = rank; state.lastHit = { attacker, move, target: target.id, damage: hb.damage } }
     target.vx = facing * fmul(kb, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
     target.vy = -fmul(kb, sinFP(hb.angle)) + 0
     // Launching must leave the ground, or physics would glue the target back to the platform.
@@ -156,7 +161,7 @@ export function checkKOs(state: GameState, stage: Stage): void {
   for (const p of state.players) {
     if (outOfPlay(p) || !outsideBlast(p, stage)) continue
     state.projectiles = state.projectiles.filter(pr => pr.owner !== p.id)
-    p.stocks--
+    if (!state.training) p.stocks-- // training: KOs are free
     p.percent = 0
     p.vx = 0
     p.vy = 0
@@ -180,7 +185,7 @@ export function checkKOs(state: GameState, stage: Stage): void {
       p.status = 'dead'
     }
   }
-  if (state.over) return
+  if (state.over || state.training) return // training never ends
   const alive = state.players.filter(p => p.status !== 'dead')
   if (alive.length <= 1) {
     state.over = true

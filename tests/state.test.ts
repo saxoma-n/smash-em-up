@@ -28,8 +28,9 @@ test('checksum output is pinned (guards against accidental hash changes)', () =>
   // Re-pinned when ledgeCooldown joined the hashed fields and when the spawn order changed.
   // re-pinned when projectiles joined the hash
   // re-pinned when upSpecialUsed joined the hash
+  // re-pinned when training and lastHit joined the hash
   const g = createGame(['bruiser','bruiser','bruiser'], 3, 42); g.players.forEach(p => { p.shield = 0 }); g.players[1].moveId = 'jab'; g.players[2].hitIds.push(0, 3); g.players[0].vx = -1234; g.winner = -1
-  expect(checksum(g)).toBe(471087671)
+  expect(checksum(g)).toBe(773971837)
 })
 test('changing any player field changes the checksum', () => {
   const g = createGame(['bruiser','bruiser'], 3, 1); const base = checksum(g)
