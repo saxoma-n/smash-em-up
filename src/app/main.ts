@@ -1,3 +1,4 @@
+import { CHARACTERS } from '../characters'
 import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
 import { drawGame, focusView, lerpView } from '../render/draw'
 import { controlsHtml } from '../render/controls'
@@ -12,8 +13,23 @@ import { dummyInput } from './mode'
 const canvas = document.getElementById('game') as HTMLCanvasElement
 const ctx = canvas.getContext('2d')!
 
-// Training: the local player plays Gecko on the keyboard against a standing Bruiser dummy.
-let state = createGame(['gecko', 'bruiser'], 1, Date.now() >>> 0, { training: true })
+// Training: the local player (P1, keyboard) against a standing dummy (P2); both picked in the corner.
+const picks = ['gecko', 'bruiser']
+let state = createGame(picks, 1, Date.now() >>> 0, { training: true })
+const picker = document.getElementById('picker')!
+picks.forEach((id, i) => {
+  const label = document.createElement('label')
+  label.textContent = i === 0 ? 'You ' : ' Dummy '
+  const sel = document.createElement('select')
+  for (const c of Object.values(CHARACTERS)) sel.add(new Option(c.name, c.id, false, c.id === id))
+  sel.addEventListener('change', () => {
+    picks[i] = sel.value
+    state = createGame(picks, 1, Date.now() >>> 0, { training: true })
+    sel.blur() // keep game keys from changing the selection
+  })
+  label.append(sel)
+  picker.append(label)
+})
 let prevInputs: FrameInput[] = [NEUTRAL, NEUTRAL]
 let debug = false
 let dummyShield = false

@@ -16,9 +16,12 @@
       #controls td:first-child { color: #9aa3b5; }
       #controls kbd { background: #2c313d; border: 1px solid #454c5c; border-radius: 3px; padding: 0 5px; font: 12px monospace; color: #fff; }
       #controls:empty { display: none; }
+      #picker { position: absolute; top: 8px; right: 12px; color: #cdd2dc; font: 13px system-ui, sans-serif; }
+      #picker select { background: #2c313d; color: #fff; border: 1px solid #454c5c; margin-left: 4px; }
     </style>
   </head>
   <body>
+    <div id="picker"></div>
     <canvas id="game"></canvas>
     <footer id="controls"></footer>
     <script type="module" src="/src/app/main.ts"></script>
