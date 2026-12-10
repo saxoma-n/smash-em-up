@@ -1,4 +1,5 @@
 import { BRUISER } from './bruiser'
+import { EKANSH } from './ekansh'
 import { GECKO } from './gecko'
 import { PREM } from './prem'
 import type { CharacterDef } from './types'
@@ -34,5 +35,6 @@ export const CHARACTERS: Record<string, CharacterDef> = {
   bruiser: BRUISER,
   gecko: GECKO,
   prem: PREM,
+  ekansh: EKANSH,
 }
 validateCharacters(CHARACTERS) // load-time check
