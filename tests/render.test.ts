@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { drawGame, focusView, limbPoints, viewCamera } from '../src/render/draw'
+import { drawGame, focusView, gameCamera, limbPoints } from '../src/render/draw'
 import { drawHud, MOVE_NAMES } from '../src/render/hud'
 import { CHARACTERS } from '../src/characters'
 import { MOVE_IDS } from '../src/characters/types'
@@ -58,10 +58,10 @@ test('HUD banner: winner, draw', () => {
 test('world-space labels are sized in screen pixels (font divided by the camera scale)', () => {
   const s = createGame(['bruiser', 'bruiser'], 3, 1)
   const { ctx, calls } = fakeCtx(1280, 720)
-  const scale = viewCamera(focusView(MAIN_STAGE, s), 1280, 720).scale
+  const scale = gameCamera(focusView(MAIN_STAGE, s), 1280, 720).scale
   expect(scale).not.toBe(1) // so an unscaled label would render at the wrong size
   drawGame(ctx, s, MAIN_STAGE, true)
-  expect(calls).toContain(`font=bold ${16 / scale}px sans-serif`)
+  expect(calls).toContain(`font=${14 / scale}px "Lilita One", sans-serif`)
   expect(calls).toContain(`font=${11 / scale}px monospace`)
 })
 
@@ -158,4 +158,33 @@ test('attack limb: winds up behind, reaches each active hitbox, eases back, none
   // a projectile move points at its spawn point
   p.moveId = 'nspecial'; p.statusFrame = def.moves.nspecial.startup
   expect(limbPoints(p, def)).toEqual([{ x: toPx(def.moves.nspecial.spawn!.x), y: toPx(def.moves.nspecial.spawn!.y) }])
+})
+
+test('fighters without a def or without art (unknown, prem, marco, ekansh) draw in every status without throwing', () => {
+  const statuses = ['idle', 'run', 'jump', 'fall', 'attack', 'hitstun', 'shield', 'dodge', 'ledge'] as const
+  for (const id of ['nobody', 'prem', 'marco', 'ekansh', 'gecko', 'bruiser']) {
+    for (const status of statuses) {
+      const s = withGlob()
+      s.players[0].charId = id // also owns the glob in flight
+      Object.assign(s.players[0], { status, statusFrame: 1, moveId: status === 'attack' ? 'jab' : null, grounded: status !== 'jump' })
+      Object.assign(s.players[1], { status: 'hitstun', statusFrame: 2, hitstun: 20, vx: 2048 })
+      const { ctx, calls } = fakeCtx()
+      expect(() => { drawGame(ctx, s, MAIN_STAGE, true); drawHud(ctx, s) }, `${id} ${status}`).not.toThrow()
+      expect(calls.some(c => c.startsWith('fillText(P1'))).toBe(true)
+    }
+  }
+})
+
+test('attack visuals: swoosh on active frames, charge flare, burst ring, all without mutating state', () => {
+  const s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
+  const p = s.players[0]
+  const cases: [string, number, number][] = [['fsmash', 4, 20], ['fsmash', 15, 20], ['nair', 6, 0], ['dsmash', 8, 0]]
+  for (const [moveId, statusFrame, charge] of cases) {
+    Object.assign(p, { status: 'attack', moveId, statusFrame, charge })
+    const snapshot = JSON.stringify(s)
+    const { ctx, calls } = fakeCtx()
+    drawGame(ctx, s, MAIN_STAGE, false)
+    expect(calls.some(c => c.startsWith('fill(') || c === 'fill()')).toBe(true)
+    expect(JSON.stringify(s)).toBe(snapshot)
+  }
 })
