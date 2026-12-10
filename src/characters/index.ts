@@ -1,5 +1,6 @@
 import { BRUISER } from './bruiser'
 import { GECKO } from './gecko'
+import { PREM } from './prem'
 import type { CharacterDef } from './types'
 
 export type { CharStats, CharacterDef, HitboxDef, HitStats, MotionKey, MoveDef, ProjectileDef } from './types'
@@ -32,5 +33,6 @@ export function validateCharacters(chars: Record<string, CharacterDef>): void {
 export const CHARACTERS: Record<string, CharacterDef> = {
   bruiser: BRUISER,
   gecko: GECKO,
+  prem: PREM,
 }
 validateCharacters(CHARACTERS) // load-time check
