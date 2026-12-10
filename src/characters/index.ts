@@ -2,13 +2,14 @@ import { BRUISER } from './bruiser'
 import { EKANSH } from './ekansh'
 import { GECKO } from './gecko'
 import { PREM } from './prem'
+import { MARCO } from './marco'
 import type { CharacterDef } from './types'
 
 export type { CharStats, CharacterDef, HitboxDef, HitStats, MotionKey, MoveDef, ProjectileDef } from './types'
 
 // Throws on defs the sim cannot run: knockback divides by weight, so it must be positive;
 // hitbox groups feed hitKey, so they must be non-negative integers; a spawn must name a real projectile;
-// motion frames must be strictly ascending (motionAt scans in order); onLand must name a real move.
+// motion frames must be strictly ascending (motionAt scans in order); armor must be a non-empty integer window; onLand must name a real move.
 export function validateCharacters(chars: Record<string, CharacterDef>): void {
   for (const [key, c] of Object.entries(chars)) {
     if (!(c.stats.weight > 0)) throw new Error(`character ${key}: stats.weight must be > 0, got ${c.stats.weight}`)
@@ -26,6 +27,9 @@ export function validateCharacters(chars: Record<string, CharacterDef>): void {
       if (m.chargeFrame !== undefined && !(Number.isInteger(m.chargeFrame) && m.chargeFrame >= 0 && m.chargeFrame < m.startup)) {
         throw new Error(`character ${key}: move ${moveId} chargeFrame must be an integer in 0..startup-1, got ${m.chargeFrame}`)
       }
+      if (m.armor && !(Number.isInteger(m.armor.from) && Number.isInteger(m.armor.to) && m.armor.from >= 0 && m.armor.from <= m.armor.to)) {
+        throw new Error(`character ${key}: move ${moveId} armor must be integer frames with 0 <= from <= to, got ${m.armor.from}..${m.armor.to}`)
+      }
       if (m.onLand !== undefined && !c.moves[m.onLand]) throw new Error(`character ${key}: move ${moveId} onLand names missing move ${m.onLand}`)
     }
   }
@@ -36,5 +40,6 @@ export const CHARACTERS: Record<string, CharacterDef> = {
   gecko: GECKO,
   prem: PREM,
   ekansh: EKANSH,
+  marco: MARCO,
 }
 validateCharacters(CHARACTERS) // load-time check

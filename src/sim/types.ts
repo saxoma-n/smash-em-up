@@ -37,6 +37,7 @@ export interface PlayerState {
   hitIds: number[] // hitKey(target, group) of hits already landed by the current move use
   ledgeCooldown: number // frames left before this player may grab a ledge again
   upSpecialUsed: number // 1 after starting uspecial, until landing, ledge grab or respawn (once per airtime)
+  armorDmg: number // damage absorbed by armor during the current move use (reset by startMove)
   charge: number // frames the current move was charged (smashes; 0 otherwise, reset by startMove)
 }
 

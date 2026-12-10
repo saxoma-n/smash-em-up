@@ -14,7 +14,7 @@ export function createGame(charIds: string[], stocks: number, seed: number, opts
       id: i, charId, x: sp.x, y: sp.y, vx: 0, vy: 0,
       facing: sp.x < 0 ? 1 : -1, grounded: false, onPlatform: -1, jumpsLeft: 0,
       status: 'fall', statusFrame: 0, moveId: null,
-      percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [], ledgeCooldown: 0, upSpecialUsed: 0, charge: 0,
+      percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [], ledgeCooldown: 0, upSpecialUsed: 0, armorDmg: 0, charge: 0,
     }
   })
   return { frame: 0, rng: createRng(seed), players, winner: null, over: false, projectiles: [], training: opts.training ?? false, lastHit: null }
@@ -64,6 +64,7 @@ const PLAYER_MIXERS: { [K in keyof PlayerState]-?: (v: PlayerState[K], mix: Mix,
   hitIds: (v, mix) => { mix(v.length); for (const id of v) mix(id) },
   ledgeCooldown: (v, mix) => mix(v),
   upSpecialUsed: (v, mix) => mix(v),
+  armorDmg: (v, mix) => mix(v),
   charge: (v, mix) => mix(v),
 }
 const PLAYER_KEYS = Object.keys(PLAYER_MIXERS) as (keyof PlayerState)[]
