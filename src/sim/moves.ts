@@ -99,6 +99,7 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput): vo
   p.moveId = moveId
   p.hitIds = []
   p.charge = 0
+  p.armorDmg = 0
   if (moveId === 'uspecial') p.upSpecialUsed = 1
   const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
   const sx = cx !== 0 && p.grounded && (moveId === 'fsmash' || moveId === 'smash') ? cx * STICK_MAX : stickX(input)

@@ -75,6 +75,10 @@ export interface MoveDef {
   // Smashes: while the input that started the move is held, the move pauses at this statusFrame
   // (< startup) and charges, up to CHARGE_MAX frames (sim/moves.ts); releasing fires it.
   chargeFrame?: number
+  // Carb armor: while statusFrame is in from..to (inclusive) a hit adds its damage but causes no
+  // knockback or hitstun, and the move keeps running. Absorbing ARMOR_BREAK damage in one move
+  // use breaks it (sim/combat.ts): that hit launches normally with extra hitstun.
+  armor?: { from: number; to: number }
 }
 
 // Move ids selectMove can pick (moves.ts maps missing ones to fallbacks, e.g. fsmash -> smash -> ftilt).

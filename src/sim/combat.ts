@@ -22,6 +22,8 @@ import type { GameState, PlayerState } from './types'
 // acts again on the 60th frame after the KO.
 export const RESPAWN_FRAMES = 60
 export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
+export const ARMOR_BREAK = 20 // damage armor absorbs in one move use before it breaks
+export const ARMOR_BREAK_STUN = 20 // extra hitstun frames on the hit that breaks armor
 
 // Launch speed (fixed-point px/frame) for a target at `percent` (before this hit's damage).
 // baseKb at 0%, plus kbGrowth per 100% at weight 100; weight divides only the growth term, so
@@ -119,15 +121,22 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       if (target.shield <= 0) breakShield(target)
       continue
     }
+    // Armor (MoveDef.armor): inside its window the hit adds damage but does not launch; once the
+    // move use has absorbed ARMOR_BREAK damage the hit launches normally, with extra hitstun.
+    const armor = target.status === 'attack' && target.moveId !== null ? defs[target.charId].moves[target.moveId]?.armor : undefined
+    const armored = armor !== undefined && armor.from <= target.statusFrame && target.statusFrame <= armor.to
+    if (armored) target.armorDmg += hb.damage
+    const broke = armored && target.armorDmg >= ARMOR_BREAK
     target.percent += hb.damage
     const rank = target.id * 32 + attacker * 2 + (projectile ? 1 : 0)
     if (rank >= lastRank) { lastRank = rank; state.lastHit = { attacker, move, target: target.id, damage: hb.damage } }
+    if (armored && !broke) continue
     target.vx = facing * fmul(kb, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
     target.vy = -fmul(kb, sinFP(hb.angle)) + 0
     // Launching must leave the ground, or physics would glue the target back to the platform.
     target.grounded = false
     target.onPlatform = -1
-    target.hitstun = hitstunFor(hb, kb)
+    target.hitstun = hitstunFor(hb, kb) + (broke ? ARMOR_BREAK_STUN : 0)
     target.status = 'hitstun'
     target.statusFrame = 0
     target.moveId = null // a hit interrupts the target's own move
