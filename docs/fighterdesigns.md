@@ -1,7 +1,7 @@
 
 1. Prem Doshi — Claude Warrior (think robin)
 
-• Core Mechanic (Token Budget): Prem fights with an energized stylus and a floating prompt interface; his strong stylus attacks and specials consume his Token bar, downgrading him to a weak, short-range plastic stylus and basic punches until each bar recharges (dropping the spent battery as a throwable item when depleted).
+• Core Mechanic (Token Budget): Prem fights with an energized stylus and a floating prompt interface; his strong stylus attacks and specials consume his Token bar, downgrading him to a weak, short-range plastic stylus and basic punches until each bar recharges.
 • Special Attacks:
 	• Neutral Special (Prompt Generation): Charges a text stream that fires at four levels: a fast single-word spark, a mid-range multi-hit paragraph, a slow bouncing data orb, or a long, piercing beam of concentrated text.
 	• Side Special (Syntax Error): Launches a low-arcing red warning icon that bursts on impact into a narrow, vertical pillar of glitching code, trapping opponents in multi-hit stun.
