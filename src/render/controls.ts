@@ -1,0 +1,62 @@
+import { KEY_LAYOUT, UI_KEYS } from '../input/keyboard'
+import { MOVE_NAMES } from './hud'
+
+const NAMED: Record<string, string> = {
+  Comma: ',', Period: '.', Slash: '/', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
+}
+
+// KeyboardEvent.code -> the label printed on the key.
+export function keyLabel(code: string): string {
+  if (NAMED[code]) return NAMED[code]
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3)
+  if (/^Digit\d$/.test(code)) return code.slice(5)
+  return code
+}
+
+// Footer HTML for training mode, generated from the P1 layout and UI keys so it cannot drift.
+export function controlsHtml(): string {
+  const k = KEY_LAYOUT
+  const key = (code: string) => `<kbd>${keyLabel(code)}</kbd>`
+  const [L, R, U, D, J, A, S, SH] = [k.left, k.right, k.up, k.down, k.jump, k.attack, k.special, k.shield].map(key)
+  const [CL, CR, CU, CD] = [k.cLeft, k.cRight, k.cUp, k.cDown].map(key)
+  const n = MOVE_NAMES
+  const row = (what: string, how: string) => `<tr><td>${what}</td><td>${how}</td></tr>`
+  const basics = [
+    row('Move (left stick)', `${L} ${R} ${U} ${D}`),
+    row('A button / B button', `${A} / ${S}`),
+    row('Right stick (smash / aerial)', `${CU} ${CL} ${CD} ${CR}`),
+    row('Jump / double jump', J),
+    row('Fall through a thin platform', `${D}`),
+    row('Shield (hold)', SH),
+    row('Spot dodge', `${SH} + any direction`),
+    row('Ledge: climb / drop', `${U} or ${J} / ${D}`),
+  ]
+  const ground = [
+    row(n.jab, `${A}`),
+    row(n.ftilt, `hold ${L} or ${R}, then ${A}`),
+    row(n.utilt, `hold ${U}, then ${A}`),
+    row(n.dtilt, `hold ${D}, then ${A}`),
+    row(n.fsmash, `${CL} or ${CR} (tap to fire, hold to charge)`),
+    row(n.usmash, `${CU} (tap or hold)`),
+    row(n.dsmash, `${CD} (tap or hold; hits both sides)`),
+    row(n.dashattack, `${A} while running at full speed`),
+  ]
+  const air = [
+    row(n.nair, `${A}`),
+    row(`${n.fair} / ${n.bair}`, `${CL} or ${CR}, toward / away from where you face`),
+    row(`${n.uair} / ${n.dair}`, `${CU} / ${CD}`),
+  ]
+  const specials = [
+    row(n.nspecial, `${S}: spit a glob`),
+    row(n.sspecial, `${L} or ${R} + ${S}: scrambling charge`),
+    row(n.uspecial, `${U} + ${S}: spring leap (once per airtime)`),
+    row(n.dspecial, `${D} + ${S}: ground pound, shockwave on landing`),
+  ]
+  const training = [
+    row('Reset the dummy', key(UI_KEYS.reset)),
+    row("Toggle the dummy's shield", key(UI_KEYS.dummyShield)),
+    row('Show hitboxes', key(UI_KEYS.debug)),
+  ]
+  const table = (title: string, rows: string[]) => `<section><h3>${title}</h3><table>${rows.join('')}</table></section>`
+  return table('Basics', basics) + table('Ground attacks', ground) + table('Air attacks', air) + table('Specials', specials) + table('Training', training)
+}

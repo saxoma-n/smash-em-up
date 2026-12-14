@@ -1,0 +1,53 @@
+import { CHARACTERS, type CharacterDef } from '../characters'
+import { checkKOs, resolveHits, tickTimers } from './combat'
+import { applyDefense } from './defense'
+import { advanceMove, selectMove, startMove } from './moves'
+import { applyMovement } from './physics'
+import { spawnProjectiles, stepProjectiles } from './projectiles'
+import { MAIN_STAGE, type Stage } from './stage'
+import { cloneState } from './state'
+import type { FrameInput, GameState } from './types'
+
+// Advances the match by one frame. Pure: returns a new state and never mutates its arguments.
+// inputs[i] / prevInputs[i] are player i's input this frame and last frame (edges are read from
+// the pair). defs maps charId to character data (tests pass synthetic characters). Order, players
+// always in index order and projectiles in array order:
+//   1. per player: defense -> move advance/select -> movement
+//      (skipped for dead players and for players waiting to respawn, who stay parked at spawn)
+//   2. spawnProjectiles -> stepProjectiles -> resolveHits (players, then projectiles) -> checkKOs
+//   3. tickTimers for every player that is not dead
+//   4. frame++
+// Defense must run before movement: a ledge JUMP is released by defense and jumped by physics on
+// the same frame, and invulnerability set by defense is read by resolveHits before tickTimers.
+// A finished match (state.over) is returned as an unchanged clone; the frame does not advance.
+export function step(state: GameState, inputs: readonly FrameInput[], prevInputs: readonly FrameInput[],
+  stage: Stage = MAIN_STAGE, defs: Record<string, CharacterDef> = CHARACTERS): GameState {
+  const n = state.players.length
+  if (inputs.length !== n || prevInputs.length !== n) {
+    throw new Error(`step: expected ${n} inputs, got ${inputs.length} (prev ${prevInputs.length})`)
+  }
+  const s = cloneState(state)
+  if (s.over) return s
+
+  for (let i = 0; i < n; i++) {
+    const p = s.players[i]
+    if (p.status === 'dead' || p.respawn > 0) continue
+    const def = defs[p.charId]
+    const input = inputs[i]
+    const prev = prevInputs[i]
+    applyDefense(p, input, prev, def, stage, s.players)
+    // A running move advances; one that ends this frame frees the player to start the next.
+    if (p.status === 'attack') advanceMove(p, def, input)
+    const id = selectMove(p, input, prev, def)
+    if (id !== null) startMove(p, id, input)
+    applyMovement(p, input, prev, def, stage)
+  }
+
+  spawnProjectiles(s, defs)
+  stepProjectiles(s, defs, stage)
+  resolveHits(s, defs)
+  checkKOs(s, stage)
+  for (const p of s.players) if (p.status !== 'dead') tickTimers(p)
+  s.frame++
+  return s
+}

@@ -1,0 +1,152 @@
+import { CHARACTERS } from '../characters'
+import type { CharacterDef, HitboxDef, MotionKey, MoveDef } from '../characters/types'
+import { BTN, NEUTRAL, type FrameInput, type PlayerState, type Status } from './types'
+
+// Move state machine.
+//
+// statusFrame while attacking counts frames since the move started: startMove sets it to 0 on
+// the frame the move begins, and advanceMove adds 1 on each later frame. A move therefore
+// occupies statusFrame 0 .. startup+active+endlag-1; its active frames are
+// startup .. startup+active-1, and a hitbox hits on statusFrame in activeFrom..activeTo
+// (inclusive). When advanceMove reaches startup+active+endlag the move is over.
+
+const STICK_DEADZONE = 24 // below this on both axes the stick is neutral
+const STICK_FLICK = 100 // |sx| or |sy| past this, from at or below it the frame before, is a smash flick
+const STICK_MAX = 127
+export const CHARGE_MAX = 60 // frames a smash can charge; full charge = x1.4 damage and base knockback
+
+// Statuses from which a new move may start. Not attack, so a running move (startup, active
+// or endlag) can never be interrupted by another.
+const ACTIONABLE: readonly Status[] = ['idle', 'run', 'jump', 'fall']
+
+// Stick with digital directions folded in: a held LEFT/RIGHT/UP/DOWN reads as a full tilt,
+// so pressing a direction on the same frame as ATTACK counts as a flick. Opposite pairs cancel.
+function axis(input: FrameInput, neg: number, pos: number, analog: number): number {
+  const n = (input.buttons & neg) !== 0
+  const p = (input.buttons & pos) !== 0
+  if (n || p) return n === p ? 0 : p ? STICK_MAX : -STICK_MAX
+  return analog
+}
+const stickX = (i: FrameInput) => axis(i, BTN.LEFT, BTN.RIGHT, i.sx)
+const stickY = (i: FrameInput) => axis(i, BTN.UP, BTN.DOWN, i.sy) // +y = down
+
+const pressed = (input: FrameInput, prev: FrameInput, btn: number) =>
+  (input.buttons & btn) !== 0 && (prev.buttons & btn) === 0
+
+// Moves tried in order when a character lacks the selected id (first present wins, else none).
+// They keep bruiser, which has only jab/ftilt/utilt/dtilt/smash/nair/fair/special, unchanged.
+const FALLBACKS: Record<string, string[]> = {
+  fsmash: ['smash', 'ftilt'], usmash: ['utilt'], dsmash: ['dtilt'], dashattack: ['ftilt'],
+  bair: ['nair'], uair: ['nair'], dair: ['nair'],
+  nspecial: ['special'], sspecial: ['special'], uspecial: ['special'], dspecial: ['special'],
+}
+function resolve(id: string, def: CharacterDef): string | null {
+  if (def.moves[id]) return id
+  return FALLBACKS[id]?.find(f => def.moves[f] !== undefined) ?? null
+}
+
+// Right stick as a direction (-1/0/1 per axis), from the C bits; opposite bits cancel.
+const cAxis = (i: FrameInput, neg: number, pos: number) => ((i.buttons & pos) !== 0 ? 1 : 0) - ((i.buttons & neg) !== 0 ? 1 : 0)
+const C_ANY = BTN.C_LEFT | BTN.C_RIGHT | BTN.C_UP | BTN.C_DOWN
+
+const flicked = (now: number, before: number) => Math.abs(now) > STICK_FLICK && Math.abs(before) <= STICK_FLICK
+
+// Picks the move to start this frame, or null. Pure: does not touch p.
+// ATTACK wins over SPECIAL when both are pressed on the same frame.
+export function selectMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef = CHARACTERS[p.charId]): string | null {
+  if (!ACTIONABLE.includes(p.status) || p.hitstun > 0) return null
+  const sx = stickX(input)
+  const sy = stickY(input)
+  const ax = Math.abs(sx)
+  const ay = Math.abs(sy)
+  const vertical = ay > ax && ay >= STICK_DEADZONE
+  const horizontal = !vertical && ax >= STICK_DEADZONE
+  if (pressed(input, prev, BTN.ATTACK)) {
+    let id: string
+    if (!p.grounded) id = vertical ? (sy < 0 ? 'uair' : 'dair') : horizontal ? (Math.sign(sx) === p.facing ? 'fair' : 'bair') : 'nair'
+    else if (vertical) id = (flicked(sy, stickY(prev)) ? (sy < 0 ? 'usmash' : 'dsmash') : (sy < 0 ? 'utilt' : 'dtilt'))
+    else if (horizontal) {
+      if (flicked(sx, stickX(prev))) id = 'fsmash'
+      else if (p.status === 'run' && Math.abs(p.vx) >= def.stats.runSpeed && Math.sign(sx) === p.facing) id = 'dashattack'
+      else id = 'ftilt'
+    } else id = 'jab'
+    return resolve(id, def)
+  }
+  // Right stick: a newly pressed C direction is a smash on the ground and an aerial in the air.
+  if ((input.buttons & C_ANY & ~prev.buttons) !== 0) {
+    const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
+    const cy = cAxis(input, BTN.C_UP, BTN.C_DOWN)
+    if (cx !== 0 || cy !== 0) {
+      const up = cy < 0, vert = cy !== 0
+      const id = p.grounded
+        ? (vert ? (up ? 'usmash' : 'dsmash') : 'fsmash')
+        : (vert ? (up ? 'uair' : 'dair') : cx === p.facing ? 'fair' : 'bair')
+      return resolve(id, def)
+    }
+  }
+  if (pressed(input, prev, BTN.SPECIAL)) {
+    const id = resolve(vertical ? (sy < 0 ? 'uspecial' : 'dspecial') : horizontal ? 'sspecial' : 'nspecial', def)
+    return id === 'uspecial' && p.upSpecialUsed === 1 ? null : id // once per airtime
+  }
+  return null
+}
+
+// Enters a move selected by selectMove. Grounded forward moves and side special (ground or air)
+// turn to face the stick. Starting uspecial spends it until landing, ledge grab or respawn.
+export function startMove(p: PlayerState, moveId: string, input: FrameInput): void {
+  p.status = 'attack'
+  p.statusFrame = 0
+  p.moveId = moveId
+  p.hitIds = []
+  p.charge = 0
+  p.armorDmg = 0
+  if (moveId === 'uspecial') p.upSpecialUsed = 1
+  const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
+  const sx = cx !== 0 && p.grounded && (moveId === 'fsmash' || moveId === 'smash') ? cx * STICK_MAX : stickX(input)
+  const turns = moveId === 'sspecial' || (p.grounded && (moveId === 'ftilt' || moveId === 'smash' || moveId === 'fsmash'))
+  if (turns && Math.abs(sx) >= STICK_DEADZONE) p.facing = sx > 0 ? 1 : -1
+}
+
+function moveLength(def: CharacterDef, moveId: string): number {
+  const m = def.moves[moveId]
+  if (!m) throw new Error(`unknown move ${moveId} for ${def.id}`)
+  return m.startup + m.active + m.endlag
+}
+
+// Advances a running move by one frame and ends it after startup+active+endlag frames.
+// Ending returns to idle (grounded) or fall (airborne) and clears hitIds.
+// input is this frame's: holding ATTACK or any right-stick direction at a move's chargeFrame
+// charges it (statusFrame stays put) until release or CHARGE_MAX.
+export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput = NEUTRAL): void {
+  if (p.status !== 'attack' || p.moveId === null) return
+  const cf = def.moves[p.moveId]?.chargeFrame
+  if (cf === p.statusFrame && p.charge < CHARGE_MAX && (input.buttons & (BTN.ATTACK | C_ANY)) !== 0) {
+    p.charge++
+    return
+  }
+  p.statusFrame++
+  if (p.statusFrame >= moveLength(def, p.moveId)) {
+    p.status = p.grounded ? 'idle' : 'fall'
+    p.statusFrame = 0
+    p.moveId = null
+    p.hitIds = []
+  }
+}
+
+// Hitboxes of the current move whose window contains statusFrame (facing right; combat mirrors).
+export function activeHitboxes(p: PlayerState, def: CharacterDef): HitboxDef[] {
+  if (p.status !== 'attack' || p.moveId === null) return []
+  const m = def.moves[p.moveId]
+  if (!m) return []
+  return m.hitboxes.filter(h => h.activeFrom <= p.statusFrame && p.statusFrame <= h.activeTo)
+}
+
+// The motion key in effect at statusFrame: the last key with frame <= statusFrame, if any.
+export function motionAt(m: MoveDef, statusFrame: number): MotionKey | undefined {
+  let key: MotionKey | undefined
+  for (const k of m.motion ?? []) {
+    if (k.frame > statusFrame) break
+    key = k
+  }
+  return key
+}

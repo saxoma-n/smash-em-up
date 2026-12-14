@@ -1,0 +1,211 @@
+import type { CharacterDef, HitStats } from '../characters/types'
+import { breakShield } from './defense'
+import { FP, fmul } from './fixed'
+import { activeHitboxes, CHARGE_MAX } from './moves'
+import { projectileDef } from './projectiles'
+import type { Stage } from './stage'
+import { cosFP, sinFP } from './trig'
+import type { GameState, PlayerState } from './types'
+
+// Combat: hit detection, knockback, hitstun, stocks and match end.
+//
+// Geometry. p.x/p.y is the player's FEET (physics.ts sets p.y = platform top on landing), so the
+// body centre is (x, y - height/2) and the hurtbox is a width x height rectangle around it.
+// Hitbox x/y are the box centre offset from the attacker's body centre, facing right; x is
+// mirrored by facing. Overlap is strict AABB on integers (boxes that only touch do not hit).
+//
+// Angles. Degrees, facing right, counter-clockwise: 0 = straight forward, 90 = straight up.
+// y grows downward, so vy = -kb*sin(angle). Facing left mirrors the angle (vx negated).
+
+// KO frame included, a KO'd player is parked for RESPAWN_FRAMES frames: checkKOs sets respawn to 60
+// and tickTimers already counts the KO frame, so the player is skipped for the next 59 frames and
+// acts again on the 60th frame after the KO.
+export const RESPAWN_FRAMES = 60
+export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
+export const ARMOR_BREAK = 20 // damage armor absorbs in one move use before it breaks
+export const ARMOR_BREAK_STUN = 20 // extra hitstun frames on the hit that breaks armor
+
+// Launch speed (fixed-point px/frame) for a target at `percent` (before this hit's damage).
+// baseKb at 0%, plus kbGrowth per 100% at weight 100; weight divides only the growth term, so
+// heavier fighters fly less at high percent and the result is never below baseKb.
+export function knockback(percent: number, weight: number, hb: HitStats): number {
+  return hb.baseKb + Math.floor((hb.kbGrowth * percent) / weight)
+}
+
+// Hitstun grows with launch strength: the hitbox's base frames plus 1 frame per 0.5 px/frame
+// of knockback above baseKb, so strong late hits keep the target helpless for longer.
+function hitstunFor(hb: HitStats, kb: number): number {
+  return hb.hitstun + Math.floor((kb - hb.baseKb) / 128)
+}
+
+// A charged smash's hit: damage and base knockback x(1 + 0.4 * charge / CHARGE_MAX), in 1/256 steps.
+function charged(hb: HitStats, charge: number): HitStats {
+  if (charge <= 0) return hb
+  const factor = FP + Math.floor((charge * 102) / CHARGE_MAX) // 358/256 ~ 1.4 at full charge
+  return { ...hb, damage: Math.floor((hb.damage * factor) / FP), baseKb: fmul(hb.baseKb, factor) }
+}
+
+// Players that are not in play this frame: eliminated, or waiting to respawn.
+function outOfPlay(p: PlayerState): boolean {
+  return p.status === 'dead' || p.respawn > 0
+}
+
+// Strict overlap of two boxes given as centre and full size (doubled to stay integer).
+function overlaps(ax: number, ay: number, aw: number, ah: number, bx: number, by: number, bw: number, bh: number): boolean {
+  return 2 * Math.abs(ax - bx) < aw + bw && 2 * Math.abs(ay - by) < ah + bh
+}
+
+// hitIds entry for one target and hit group. Group 0 is the bare target id; 8 slots per group
+// assume at most 8 players.
+export function hitKey(target: number, group: number): number {
+  return group * 8 + target
+}
+
+// shielded is read before any hit applies, so a shield broken this frame still absorbs every
+// hit of the frame (order-independent). facing is the launch direction (attacker's or projectile's).
+interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean }
+
+// Detects all hits from the pre-frame state, then applies them, so the result does not depend on
+// player order (a player hit this frame still lands its own active hitbox; knockback uses each
+// target's percent from before this frame). Each attacker hits a given target at most once per
+// hit group per move use (hitIds holds hitKey(target, group); cleared by moves.ts when the move
+// ends), and at most once per frame. If several attackers hit one target
+// on the same frame, all damage is added and the highest attacker index sets the launch.
+//
+// Projectile hits are detected after player hits, from the same pre-frame state, in array order
+// (so a projectile's launch overrides a player's on the same target and frame). A projectile skips
+// its owner and out-of-play or invulnerable targets, hits every other target it overlaps this
+// frame, launches along its own facing, and is removed after the hits apply if it hit anything
+// (a shield included), so it can never reach a player behind a shield on a later frame.
+export function resolveHits(state: GameState, defs: Record<string, CharacterDef>): void {
+  const hits: Hit[] = []
+  for (const attacker of state.players) {
+    if (outOfPlay(attacker)) continue
+    const adef = defs[attacker.charId]
+    const boxes = activeHitboxes(attacker, adef)
+    if (boxes.length === 0) continue
+    const acy = attacker.y - (adef.stats.height >> 1)
+    for (const target of state.players) {
+      if (target === attacker || outOfPlay(target) || target.invuln > 0) continue
+      const ts = defs[target.charId].stats
+      const tcy = target.y - (ts.height >> 1)
+      // First listed hitbox whose group has not hit this target wins (lower index = higher priority).
+      const box = boxes.find(b => !attacker.hitIds.includes(hitKey(target.id, b.group)) && overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
+      if (!box) continue
+      const hb = charged(box, attacker.charge)
+      // Recorded before any hit applies, so an attacker interrupted by a same-frame hit ends with
+      // empty hitIds whatever the player order.
+      attacker.hitIds.push(hitKey(target.id, box.group))
+      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield' })
+    }
+  }
+  const spent = new Set<number>() // indexes of projectiles that hit something this frame
+  state.projectiles.forEach((pr, i) => {
+    const pd = projectileDef(state, pr, defs)
+    for (const target of state.players) {
+      if (target.id === pr.owner || outOfPlay(target) || target.invuln > 0) continue
+      const ts = defs[target.charId].stats
+      if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, target.y - (ts.height >> 1), ts.width, ts.height)) continue
+      hits.push({ attacker: pr.owner, move: pd.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield' })
+      spent.add(i)
+    }
+  })
+  // lastHit reports one of this frame's unshielded hits, chosen independently of player order:
+  // highest target id, then highest attacker id, then projectile hits (in array order) over melee.
+  let lastRank = -1
+  for (const { attacker, move, projectile, facing, target, hb, kb, shielded } of hits) {
+    if (shielded) {
+      // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of
+      // damage, and breaks (60-frame stun, see defense.ts) when it reaches 0.
+      target.shield -= hb.damage * FP
+      if (target.shield <= 0) breakShield(target)
+      continue
+    }
+    // Armor (MoveDef.armor): inside its window the hit adds damage but does not launch; once the
+    // move use has absorbed ARMOR_BREAK damage the hit launches normally, with extra hitstun.
+    const armor = target.status === 'attack' && target.moveId !== null ? defs[target.charId].moves[target.moveId]?.armor : undefined
+    const armored = armor !== undefined && armor.from <= target.statusFrame && target.statusFrame <= armor.to
+    if (armored) target.armorDmg += hb.damage
+    const broke = armored && target.armorDmg >= ARMOR_BREAK
+    target.percent += hb.damage
+    const rank = target.id * 32 + attacker * 2 + (projectile ? 1 : 0)
+    if (rank >= lastRank) { lastRank = rank; state.lastHit = { attacker, move, target: target.id, damage: hb.damage } }
+    if (armored && !broke) continue
+    target.vx = facing * fmul(kb, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
+    target.vy = -fmul(kb, sinFP(hb.angle)) + 0
+    // Launching must leave the ground, or physics would glue the target back to the platform.
+    target.grounded = false
+    target.onPlatform = -1
+    target.hitstun = hitstunFor(hb, kb) + (broke ? ARMOR_BREAK_STUN : 0)
+    target.status = 'hitstun'
+    target.statusFrame = 0
+    target.moveId = null // a hit interrupts the target's own move
+    target.hitIds = []
+  }
+  if (spent.size > 0) state.projectiles = state.projectiles.filter((_, i) => !spent.has(i))
+}
+
+// Per-frame countdowns (step calls this once per player per frame).
+export function tickTimers(p: PlayerState): void {
+  if (p.hitstun > 0) {
+    p.hitstun--
+    if (p.hitstun === 0 && p.status === 'hitstun') {
+      p.status = p.grounded ? 'idle' : 'fall'
+      p.statusFrame = 0
+    }
+  }
+  if (p.invuln > 0) p.invuln--
+  if (p.ledgeCooldown > 0) p.ledgeCooldown--
+  if (p.respawn > 0) {
+    p.respawn--
+    if (p.respawn === 0) p.invuln = RESPAWN_INVULN
+  }
+}
+
+function outsideBlast(p: PlayerState, stage: Stage): boolean {
+  const b = stage.blast
+  return p.x < b.left || p.x > b.right || p.y < b.top || p.y > b.bottom
+}
+
+// KOs players whose feet are outside the blast zone, then decides the match.
+// A KO'd player with stocks left is parked at its own spawn point
+// (stage.spawns[id % stage.spawns.length]) with zero velocity, facing the centre, for RESPAWN_FRAMES
+// frames counting the KO frame (see RESPAWN_FRAMES; step must not move a player while respawn > 0),
+// then is invulnerable on its first RESPAWN_INVULN frames back. With no stocks left
+// the status becomes 'dead'. Players waiting to respawn still count as alive. Every projectile
+// owned by a player KO'd this frame is removed, so it can never hit after its owner's KO.
+export function checkKOs(state: GameState, stage: Stage): void {
+  for (const p of state.players) {
+    if (outOfPlay(p) || !outsideBlast(p, stage)) continue
+    state.projectiles = state.projectiles.filter(pr => pr.owner !== p.id)
+    if (!state.training) p.stocks-- // training: KOs are free
+    p.percent = 0
+    p.vx = 0
+    p.vy = 0
+    p.hitstun = 0
+    p.invuln = 0
+    p.moveId = null
+    p.hitIds = []
+    p.upSpecialUsed = 0
+    p.statusFrame = 0
+    p.grounded = false
+    p.onPlatform = -1
+    if (p.stocks > 0) {
+      const sp = stage.spawns[p.id % stage.spawns.length]
+      p.x = sp.x
+      p.y = sp.y
+      p.facing = sp.x < 0 ? 1 : -1 // face the stage centre, as createGame does
+      p.jumpsLeft = 0
+      p.status = 'fall'
+      p.respawn = RESPAWN_FRAMES
+    } else {
+      p.status = 'dead'
+    }
+  }
+  if (state.over || state.training) return // training never ends
+  const alive = state.players.filter(p => p.status !== 'dead')
+  if (alive.length <= 1) {
+    state.over = true
+    state.winner = alive.length === 1 ? alive[0].id : -1
+  }
+}

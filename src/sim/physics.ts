@@ -1,0 +1,183 @@
+import type { CharacterDef } from '../characters/types'
+import { fmul } from './fixed'
+import { motionAt } from './moves'
+import type { Stage } from './stage'
+import { BTN, type FrameInput, type PlayerState, type Status } from './types'
+
+const STICK_DEADZONE = 24 // |sx| below this is neutral
+export const STICK_DOWN = 64 // sy at or above this counts as DOWN (y grows downward, so +sy = down)
+
+// Movement statuses this module owns; anything else (attack, hitstun, ...) is left alone.
+const MOVE_STATUSES: readonly Status[] = ['idle', 'run', 'jump', 'fall']
+
+// -1, 0 or 1. Digital LEFT/RIGHT win over the stick; both held is neutral.
+export function horizontal(input: FrameInput): number {
+  const l = (input.buttons & BTN.LEFT) !== 0
+  const r = (input.buttons & BTN.RIGHT) !== 0
+  if (l || r) return l === r ? 0 : r ? 1 : -1
+  if (input.sx >= STICK_DEADZONE) return 1
+  if (input.sx <= -STICK_DEADZONE) return -1
+  return 0
+}
+
+export function isDown(input: FrameInput): boolean {
+  return (input.buttons & BTN.DOWN) !== 0 || input.sy >= STICK_DOWN
+}
+
+// Moves v toward target by at most step, never overshooting.
+function approach(v: number, target: number, step: number): number {
+  if (v < target) return Math.min(v + step, target)
+  if (v > target) return Math.max(v - step, target)
+  return v
+}
+
+function setStatus(p: PlayerState, s: Status): void {
+  if (!MOVE_STATUSES.includes(p.status) || p.status === s) return
+  p.status = s
+  p.statusFrame = 0
+}
+
+function platformById(stage: Stage, id: number) {
+  return stage.platforms.find(pl => pl.id === id)
+}
+
+function leaveGround(p: PlayerState, maxJumps: number): void {
+  p.grounded = false
+  p.onPlatform = -1
+  // Leaving the ground without jumping forfeits the ground jump, keeps the air jumps.
+  p.jumpsLeft = Math.min(p.jumpsLeft, maxJumps - 1)
+  // A shield only exists on the ground: sliding off an edge drops it (no airborne shield frame).
+  if (p.status === 'shield') { p.status = 'fall'; p.statusFrame = 0 }
+}
+
+// Advances one frame of movement for a player. Mutates p (step calls this on a cloned state).
+// Order: horizontal control, jump/drop, gravity, integrate, ground/landing resolution.
+export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef, stage: Stage): void {
+  if (p.status === 'ledge') return // hanging: defense.ts owns position and velocity
+  const st = def.stats
+  // Shielding and dodging players do not run, turn, jump or drop (they still slide to a stop).
+  const canAct = p.hitstun <= 0 && p.status !== 'shield' && p.status !== 'dodge'
+  // During a move: no jump or drop, and no run/turn/drift unless the move is movable; a movable
+  // (aerial) move only drifts in the air, so its landing lag on the ground cannot run or turn.
+  const move = p.status === 'attack' && p.moveId !== null ? def.moves[p.moveId] : undefined
+  const attacking = p.status === 'attack'
+  const canJump = canAct && !attacking
+  const key = move ? motionAt(move, p.statusFrame) : undefined
+  const dir = canAct && (!attacking || (move?.movable === true && !p.grounded)) ? horizontal(input) : 0
+
+  // Horizontal.
+  if (p.grounded) {
+    if (dir !== 0) {
+      p.vx = approach(p.vx, dir * st.runSpeed, st.groundAccel)
+      p.facing = dir as 1 | -1
+    } else {
+      p.vx = approach(p.vx, 0, st.friction)
+    }
+  } else if (canAct && (!attacking || move?.movable === true)) {
+    p.vx = approach(p.vx, dir * st.airSpeed, st.airAccel)
+  }
+  if (key?.vx !== undefined) p.vx = p.facing * key.vx + 0
+
+  // Jump (rising edge only) and drop-through (DOWN rising edge on a soft platform).
+  const jumpPressed = (input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0
+  const downPressed = isDown(input) && !isDown(prev)
+  if (canJump && jumpPressed && p.jumpsLeft > 0) {
+    p.vy = -(p.grounded ? st.jumpVel : st.doubleJumpVel)
+    p.jumpsLeft--
+    p.grounded = false
+    p.onPlatform = -1
+  } else if (canJump && downPressed && p.grounded && platformById(stage, p.onPlatform)?.solid === false) {
+    leaveGround(p, st.maxJumps)
+    p.y += 1 // start just below the top so the landing check does not catch it again
+  }
+
+  // A rising motion key lifts a grounded player off before the ground glue below can catch it.
+  // Like walking off an edge, that forfeits the ground jump and keeps the air jumps.
+  if (key?.vy !== undefined && key.vy < 0 && p.grounded) leaveGround(p, st.maxJumps)
+
+  // Gravity (scaled by the motion key), then the key's vy override, which may exceed fallSpeed.
+  if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
+  if (key?.vy !== undefined) p.vy = key.vy
+
+  // Integrate.
+  const prevY = p.y
+  p.x += p.vx
+  p.y += p.vy
+
+  // Ground: stay glued to the platform, or walk off its edge.
+  if (p.grounded) {
+    const plat = platformById(stage, p.onPlatform)
+    if (!plat || p.x < plat.x1 || p.x > plat.x2) {
+      leaveGround(p, st.maxJumps)
+    } else {
+      p.y = plat.y
+      p.vy = 0
+    }
+  }
+
+  // Landing: only while not rising, and only when the feet crossed the top this frame.
+  // Solid and soft tops behave the same here; they differ only in drop-through.
+  // If several tops were crossed, the highest wins; ties break on the lower platform index.
+  if (!p.grounded && p.vy >= 0) {
+    let land = -1
+    for (let i = 0; i < stage.platforms.length; i++) {
+      const pl = stage.platforms[i]
+      if (p.x < pl.x1 || p.x > pl.x2) continue
+      if (prevY > pl.y || p.y < pl.y) continue
+      if (land === -1 || pl.y < stage.platforms[land].y) land = i
+    }
+    if (land !== -1) {
+      const pl = stage.platforms[land]
+      p.y = pl.y
+      p.vy = 0
+      p.grounded = true
+      p.onPlatform = pl.id
+      p.jumpsLeft = st.maxJumps
+      p.upSpecialUsed = 0
+      // Landing mid-move with onLand switches moves (fresh hitIds, so it can hit the same targets).
+      // `move` still names the old move below; nothing after this reads it this frame.
+      if (move?.onLand !== undefined) {
+        p.moveId = move.onLand
+        p.statusFrame = 0
+        p.hitIds = []
+      } else if (move?.landingLag !== undefined) {
+        // Landing mid-aerial: skip ahead so exactly landingLag frames remain (never extending the
+        // move, never re-entering its active frames).
+        const len = move.startup + move.active + move.endlag
+        p.statusFrame = Math.max(p.statusFrame, len - move.landingLag, move.startup + move.active)
+      }
+    }
+  }
+
+  pushOutOfSlabs(p, def, stage)
+
+  if (p.grounded) setStatus(p, p.vx === 0 ? 'idle' : 'run')
+  else setStatus(p, p.vy < 0 ? 'jump' : 'fall')
+}
+
+// Solid platforms are slabs (top y, bottom y + depth). A body overlapping one is pushed out along
+// the axis of least penetration: down below the slab (vy clamped to >= 0) or out of a side (vx
+// clamped to not point into it). Tops are left to landing, which runs first. Overlap is strict,
+// so standing on the top and hanging flush against a side (the ledge position) are legal.
+function pushOutOfSlabs(p: PlayerState, def: CharacterDef, stage: Stage): void {
+  const hw = def.stats.width >> 1
+  const h = def.stats.height
+  for (const pl of stage.platforms) {
+    if (!pl.solid || pl.depth <= 0) continue
+    const bottom = pl.y + pl.depth
+    if (p.x + hw <= pl.x1 || p.x - hw >= pl.x2 || p.y <= pl.y || p.y - h >= bottom) continue
+    const below = bottom - (p.y - h)
+    const left = p.x + hw - pl.x1
+    const right = pl.x2 - (p.x - hw)
+    if (below <= left && below <= right) {
+      p.y = bottom + h
+      p.vy = Math.max(p.vy, 0)
+    } else if (left <= right) {
+      p.x = pl.x1 - hw
+      p.vx = Math.min(p.vx, 0)
+    } else {
+      p.x = pl.x2 + hw
+      p.vx = Math.max(p.vx, 0)
+    }
+  }
+}
