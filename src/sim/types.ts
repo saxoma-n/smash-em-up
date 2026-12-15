@@ -54,6 +54,12 @@ export interface Projectile {
   life: number // frames left; removed at 0
 }
 
+// What happened this frame, for the renderer (sparks, smoke, pillars, shakes) and later audio.
+// x/y are fixed-point world coordinates (y down); angle is the launch angle in degrees 0..359 with
+// facing applied; attacker -1 and damage 0 where the kind has none.
+export type SimEventKind = 'hit' | 'shield' | 'reflect' | 'ko' | 'chargeFull'
+export interface SimEvent { kind: SimEventKind; x: number; y: number; attacker: number; target: number; damage: number; angle: number }
+
 export interface GameState {
   frame: number
   rng: Rng
@@ -63,6 +69,7 @@ export interface GameState {
   projectiles: Projectile[] // in spawn order
   training: boolean // training mode: KOs cost no stock and the match never ends
   lastHit: LastHit | null // the latest unshielded hit applied (training HUD readout)
+  events: SimEvent[] // this frame's events in emission order; step clears them at the start of a frame
 }
 
 // One applied hit. move is the attacker's moveId, or ProjectileDef.move for a projectile hit.

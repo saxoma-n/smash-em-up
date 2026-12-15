@@ -28,6 +28,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
   }
   const s = cloneState(state)
   if (s.over) return s
+  s.events = []
 
   for (let i = 0; i < n; i++) {
     const p = s.players[i]

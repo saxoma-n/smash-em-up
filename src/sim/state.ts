@@ -1,7 +1,7 @@
 import { CHARACTERS, type CharacterDef } from '../characters'
 import { createRng } from './rng'
 import { MAIN_STAGE } from './stage'
-import type { GameState, LastHit, PlayerState, Projectile } from './types'
+import type { GameState, LastHit, PlayerState, Projectile, SimEvent } from './types'
 
 export function createGame(charIds: string[], stocks: number, seed: number,
   opts: { training?: boolean; defs?: Record<string, CharacterDef> } = {}): GameState {
@@ -19,7 +19,7 @@ export function createGame(charIds: string[], stocks: number, seed: number,
       percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [], ledgeCooldown: 0, upSpecialUsed: 0, armorDmg: 0, charge: 0,
     }
   })
-  return { frame: 0, rng: createRng(seed), players, winner: null, over: false, projectiles: [], training: opts.training ?? false, lastHit: null }
+  return { frame: 0, rng: createRng(seed), players, winner: null, over: false, projectiles: [], training: opts.training ?? false, lastHit: null, events: [] }
 }
 
 // Training: puts every player but P1 back as createGame would make it (same characters and stocks),
@@ -91,6 +91,17 @@ const LAST_HIT_MIXERS: { [K in keyof LastHit]-?: (v: LastHit[K], mix: Mix, mixSt
 }
 const LAST_HIT_KEYS = Object.keys(LAST_HIT_MIXERS) as (keyof LastHit)[]
 
+const EVENT_MIXERS: { [K in keyof SimEvent]-?: (v: SimEvent[K], mix: Mix, mixStr: MixStr) => void } = {
+  kind: (v, _, mixStr) => mixStr(v),
+  x: (v, mix) => mix(v),
+  y: (v, mix) => mix(v),
+  attacker: (v, mix) => mix(v),
+  target: (v, mix) => mix(v),
+  damage: (v, mix) => mix(v),
+  angle: (v, mix) => mix(v),
+}
+const EVENT_KEYS = Object.keys(EVENT_MIXERS) as (keyof SimEvent)[]
+
 // Same guard for GameState: a new top-level field without a mixer is a compile error.
 const GAME_MIXERS: { [K in keyof GameState]-?: (v: GameState[K], mix: Mix, mixStr: MixStr) => void } = {
   frame: (v, mix) => mix(v),
@@ -109,6 +120,10 @@ const GAME_MIXERS: { [K in keyof GameState]-?: (v: GameState[K], mix: Mix, mixSt
   lastHit: (v, mix, mixStr) => {
     if (v === null) { mix(-1); return }
     for (const k of LAST_HIT_KEYS) LAST_HIT_MIXERS[k](v[k] as never, mix, mixStr)
+  },
+  events: (v, mix, mixStr) => {
+    mix(v.length)
+    for (const e of v) for (const k of EVENT_KEYS) EVENT_MIXERS[k](e[k] as never, mix, mixStr)
   },
 }
 const GAME_KEYS = Object.keys(GAME_MIXERS) as (keyof GameState)[]

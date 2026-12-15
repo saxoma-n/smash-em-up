@@ -63,7 +63,17 @@ export function hitKey(target: number, group: number): number {
 
 // shielded is read before any hit applies, so a shield broken this frame still absorbs every
 // hit of the frame (order-independent). facing is the launch direction (attacker's or projectile's).
-interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean }
+interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean; ex: number; ey: number }
+
+// Centre of the overlap of two boxes (centre + full size), per axis.
+function overlapCentre(a: number, aw: number, b: number, bw: number): number {
+  return (Math.max(a - (aw >> 1), b - (bw >> 1)) + Math.min(a + (aw >> 1), b + (bw >> 1))) >> 1
+}
+
+// Launch angle with facing applied, 0..359.
+function worldAngle(angle: number, facing: 1 | -1): number {
+  return facing === 1 ? angle : (540 - angle) % 360
+}
 
 // Detects all hits from the pre-frame state, then applies them, so the result does not depend on
 // player order (a player hit this frame still lands its own active hitbox; knockback uses each
@@ -92,11 +102,14 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       // First listed hitbox whose group has not hit this target wins (lower index = higher priority).
       const box = boxes.find(b => !attacker.hitIds.includes(hitKey(target.id, b.group)) && overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
       if (!box) continue
+      const bx = attacker.x + attacker.facing * box.x
+      const ex = overlapCentre(bx, box.w, target.x, ts.width)
+      const ey = overlapCentre(acy + box.y, box.h, tcy, ts.height)
       const hb = charged(box, attacker.charge)
       // Recorded before any hit applies, so an attacker interrupted by a same-frame hit ends with
       // empty hitIds whatever the player order.
       attacker.hitIds.push(hitKey(target.id, box.group))
-      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield' })
+      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield', ex, ey })
     }
   }
   const spent = new Set<number>() // indexes of projectiles that hit something this frame
@@ -105,14 +118,22 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     for (const target of state.players) {
       if (target.id === pr.owner || outOfPlay(target) || target.invuln > 0) continue
       const ts = defs[target.charId].stats
-      if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, target.y - (ts.height >> 1), ts.width, ts.height)) continue
-      hits.push({ attacker: pr.owner, move: pd.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield' })
+      const tcy = target.y - (ts.height >> 1)
+      if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, tcy, ts.width, ts.height)) continue
+      hits.push({ attacker: pr.owner, move: pd.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield',
+        ex: overlapCentre(pr.x, pd.w, target.x, ts.width), ey: overlapCentre(pr.y, pd.h, tcy, ts.height) })
       spent.add(i)
     }
   })
   // lastHit reports one of this frame's unshielded hits, chosen independently of player order:
   // highest target id, then highest attacker id, then projectile hits (in array order) over melee.
   let lastRank = -1
+  // Events are emitted in an order independent of player order: by target, then attacker, melee
+  // before projectiles (in array order).
+  const evs = hits.map(h => ({ rank: h.target.id * 32 + h.attacker * 2 + (h.projectile ? 1 : 0),
+    e: { kind: h.shielded ? 'shield' as const : 'hit' as const, x: h.ex, y: h.ey, attacker: h.attacker, target: h.target.id, damage: h.hb.damage, angle: worldAngle(h.hb.angle, h.facing) } }))
+  evs.sort((a, b) => a.rank - b.rank)
+  for (const { e } of evs) state.events.push(e)
   for (const { attacker, move, projectile, facing, target, hb, kb, shielded } of hits) {
     if (shielded) {
       // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of
@@ -177,6 +198,7 @@ function outsideBlast(p: PlayerState, stage: Stage): boolean {
 export function checkKOs(state: GameState, stage: Stage): void {
   for (const p of state.players) {
     if (outOfPlay(p) || !outsideBlast(p, stage)) continue
+    state.events.push({ kind: 'ko', x: p.x, y: p.y, attacker: -1, target: p.id, damage: 0, angle: 0 })
     state.projectiles = state.projectiles.filter(pr => pr.owner !== p.id)
     if (!state.training) p.stocks-- // training: KOs are free
     p.percent = 0
