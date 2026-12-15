@@ -55,7 +55,10 @@ test('no -0 anywhere in state', () => {
   expect(negZero).toEqual([])
 })
 
-test.skipIf(!!process.env.CI)('step is fast enough to roll back', () => {
+// Skipped on CI, whose shared runners are too noisy for a timing threshold.
+const CI = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env.CI
+
+test.skipIf(CI)('step is fast enough to roll back', () => {
   let s = play(createGame(IDS, 99, 7, { training: true }), LOG, 0, 200, [])
   const t0 = performance.now()
   s = play(s, LOG, 200, 1200, [])
