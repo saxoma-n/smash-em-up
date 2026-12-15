@@ -22,6 +22,7 @@ import type { GameState, PlayerState } from './types'
 // acts again on the 60th frame after the KO.
 export const RESPAWN_FRAMES = 60
 export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
+export const PULL_MAX = 768 // fastest pull (MoveDef hitbox pull), fixed-point px/frame (3 px/frame)
 export const ARMOR_BREAK = 200 // tenths of a percent: damage armor absorbs in one move use before it breaks
 export const ARMOR_BREAK_STUN = 20 // extra hitstun frames on the hit that breaks armor
 
@@ -74,7 +75,7 @@ export function hitKey(target: number, group: number): number {
 
 // shielded is read before any hit applies, so a shield broken this frame still absorbs every
 // hit of the frame (order-independent). facing is the launch direction (attacker's or projectile's).
-interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean; ex: number; ey: number }
+interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean; ex: number; ey: number; bx: number; by: number }
 
 // Centre of the overlap of two boxes (centre + full size), per axis.
 function overlapCentre(a: number, aw: number, b: number, bw: number): number {
@@ -121,7 +122,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       // Recorded before any hit applies, so an attacker interrupted by a same-frame hit ends with
       // empty hitIds whatever the player order.
       attacker.hitIds.push(hitKey(target.id, box.group))
-      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield', ex, ey })
+      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield', ex, ey, bx, by: acy + box.y })
     }
   }
   const spent = new Set<number>() // indexes of projectiles that hit something this frame
@@ -134,7 +135,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       const tcy = target.y - (ts.height >> 1)
       if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, tcy, ts.width, ts.height)) continue
       hits.push({ attacker: pr.owner, move: def.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield',
-        ex: overlapCentre(pr.x, pd.w, target.x, ts.width), ey: overlapCentre(pr.y, pd.h, tcy, ts.height) })
+        ex: overlapCentre(pr.x, pd.w, target.x, ts.width), ey: overlapCentre(pr.y, pd.h, tcy, ts.height), bx: pr.x, by: pr.y })
       spent.add(i)
     }
   })
@@ -144,10 +145,10 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
   // Events are emitted in an order independent of player order: by target, then attacker, melee
   // before projectiles (in array order).
   const evs = hits.map(h => ({ rank: h.target.id * 32 + h.attacker * 2 + (h.projectile ? 1 : 0),
-    e: { kind: h.shielded ? 'shield' as const : 'hit' as const, x: h.ex, y: h.ey, attacker: h.attacker, target: h.target.id, damage: h.hb.damage, angle: worldAngle(h.hb.angle, h.facing) } }))
+    e: { kind: h.shielded ? 'shield' as const : 'hit' as const, x: h.ex, y: h.ey, attacker: h.attacker, target: h.target.id, damage: h.hb.damage, angle: h.hb.pull ? 0 : worldAngle(h.hb.angle, h.facing) } }))
   evs.sort((a, b) => a.rank - b.rank)
   for (const { e } of evs) state.events.push(e)
-  for (const { attacker, move, projectile, facing, target, hb, kb, shielded } of hits) {
+  for (const { attacker, move, projectile, facing, target, hb, kb, shielded, bx, by } of hits) {
     // Hitlag: a melee hit (body or shield) freezes attacker and target; a projectile body hit freezes
     // only the target; a projectile shield hit freezes nobody (the doc's projectile shield advantage
     // assumes no freeze). Several hits on a frame keep the largest.
@@ -175,6 +176,19 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     const rank = target.id * 32 + attacker * 2 + (projectile ? 1 : 0)
     if (rank >= lastRank) { lastRank = rank; state.lastHit = { attacker, move, target: target.id, damage: hb.damage } }
     if (armored && !broke) continue
+    if (hb.pull) {
+      // Pull: velocity toward the hitbox centre (a quarter of the gap per frame, capped), base hitstun.
+      const clamp = (v: number) => Math.max(-PULL_MAX, Math.min(PULL_MAX, v)) + 0
+      target.vx = clamp((bx - target.x) >> 2)
+      target.vy = clamp((by - (target.y - (defs[target.charId].stats.height >> 1))) >> 2)
+      if (target.vy < 0) { target.grounded = false; target.onPlatform = -1 }
+      target.hitstun = hb.hitstun
+      target.status = 'hitstun'
+      target.statusFrame = 0
+      target.moveId = null
+      target.hitIds = []
+      continue
+    }
     target.vx = facing * fmul(kb, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
     target.vy = -fmul(kb, sinFP(hb.angle)) + 0
     // Launching must leave the ground, or physics would glue the target back to the platform.
