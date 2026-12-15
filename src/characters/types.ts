@@ -72,6 +72,10 @@ export interface MoveDef {
   endlag: number // recovery frames after the last active frame
   hitboxes: HitboxDef[]
   landingLag?: number // lag frames when landing mid-move (status 'landing')
+  // Stored-charge special (on 'nspecial'): after `enter` frames it charges storedCharge one frame per
+  // frame up to max; SPECIAL fires fireMove, SHIELD stores (cancelFrames of lag), full stores and ends.
+  // Pressed with full charge, or in the air, it goes straight to fireMove (sim/moves.ts).
+  chargeSpecial?: { enter: number; max: number; fireMove: string; cancelFrames: number }
   // Reflector: while statusFrame is in from..to, an opponent projectile overlapping the box (body
   // centre offset, facing right, fixed-point) is turned around: it now belongs to this player, flies
   // at |vx| * speedMul / 256 in this player's facing, and deals damage * damageMul / 256 (sim/combat.ts).

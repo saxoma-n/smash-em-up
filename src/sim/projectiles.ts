@@ -43,11 +43,16 @@ export function spawnProjectiles(state: GameState, defs: Record<string, Characte
     const sp = def.moves[p.moveId]?.spawn
     if (!sp || p.statusFrame !== sp.frame || state.projectiles.length >= MAX_PROJECTILES) continue
     const pd = def.projectiles![sp.kind]
+    // A stored-charge fire move spends the charge: power = storedCharge / max.
+    const cs = def.moves.nspecial?.chargeSpecial
+    let power = 0
+    if (cs && cs.fireMove === p.moveId) { power = Math.floor((p.storedCharge * FP) / cs.max); p.storedCharge = 0 }
+    const vx = pd.full ? lerp(pd.vx, pd.full.vx, power) : pd.vx
     state.projectiles.push({
       owner: p.id, charId: p.charId, kind: sp.kind,
       x: p.x + p.facing * sp.x + 0, // + 0 normalises -0 (JSON round trip)
       y: p.y - (def.stats.height >> 1) + sp.y,
-      vx: p.facing * pd.vx + 0, vy: pd.vy, facing: p.facing, life: pd.life, dmgScale: FP, reflected: 0, power: 0, age: 0,
+      vx: p.facing * vx + 0, vy: pd.vy, facing: p.facing, life: pd.life, dmgScale: FP, reflected: 0, power, age: 0,
     })
   }
 }

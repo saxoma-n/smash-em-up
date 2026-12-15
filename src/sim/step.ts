@@ -37,6 +37,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     // Hitlag: frozen in place (no defense, move, movement or timers); hitboxes stay live in resolveHits.
     if (p.hitlag > 0) { p.hitlag--; frozen[i] = true; continue }
     const def = defs[p.charId]
+    const chargeBefore = p.storedCharge
     const input = inputs[i]
     const prev = prevInputs[i]
     applyDefense(p, input, prev, def, stage, s.players)
@@ -49,6 +50,10 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     const id = selectMove(p, input, prev, def)
     if (id !== null) startMove(p, id, input, def)
     applyMovement(p, input, prev, def, stage)
+    const max = def.moves.nspecial?.chargeSpecial?.max
+    if (max !== undefined && chargeBefore < max && p.storedCharge >= max) {
+      s.events.push({ kind: 'chargeFull', x: p.x, y: p.y, attacker: p.id, target: p.id, damage: 0, angle: 0 })
+    }
   }
 
   spawnProjectiles(s, defs)

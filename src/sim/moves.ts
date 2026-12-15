@@ -96,6 +96,8 @@ function pickMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: Char
   if (pressed(input, prev, BTN.SPECIAL)) {
     const side = flicked(sx, stickX(prev)) ? 'sspecialSmash' : 'sspecial'
     const id = resolve(vertical ? (sy < 0 ? 'uspecial' : 'dspecial') : horizontal ? side : 'nspecial', def)
+    const cs = id === 'nspecial' ? def.moves.nspecial.chargeSpecial : undefined
+    if (cs && (p.storedCharge >= cs.max || !p.grounded)) return cs.fireMove // full, or in the air: fire
     return id === 'uspecial' && p.upSpecialUsed === 1 ? null : id // once per airtime
   }
   return null
@@ -119,6 +121,21 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput, def
   if (turns && Math.abs(sx) >= STICK_DEADZONE) p.facing = sx > 0 ? 1 : -1
 }
 
+function chargeTick(p: PlayerState, def: CharacterDef, cs: NonNullable<MoveDef['chargeSpecial']>, input: FrameInput, prev: FrameInput): void {
+  p.storedCharge = Math.min(p.storedCharge + 1, cs.max)
+  if (pressed(input, prev, BTN.SPECIAL)) startMove(p, cs.fireMove, input, def)
+  else if (pressed(input, prev, BTN.SHIELD)) endMove(p, 'landing', cs.cancelFrames)
+  else if (p.storedCharge >= cs.max) endMove(p, p.grounded ? 'idle' : 'fall', 0)
+}
+
+function endMove(p: PlayerState, status: Status, lag: number): void {
+  p.status = status
+  p.statusFrame = 0
+  p.lag = lag
+  p.moveId = null
+  p.hitIds = []
+}
+
 // Jab chains: ATTACK newly pressed while the running move's statusFrame is inside its chain window
 // cancels into chain.next (step starts it). Null otherwise.
 export function chainMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef): string | null {
@@ -138,8 +155,15 @@ function moveLength(def: CharacterDef, moveId: string): number {
 // Ending returns to idle (grounded) or fall (airborne) and clears hitIds.
 // input is this frame's: holding ATTACK or any right-stick direction at a move's chargeFrame
 // charges it (statusFrame stays put) until release or CHARGE_MAX.
-export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput = NEUTRAL, _prev: FrameInput = NEUTRAL): void {
+export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput = NEUTRAL, prev: FrameInput = NEUTRAL): void {
   if (p.status !== 'attack' || p.moveId === null) return
+  const cs = def.moves[p.moveId]?.chargeSpecial
+  if (cs) {
+    // Stored charge: advance to `enter`, then charge one frame per frame (from the frame it is reached).
+    if (p.statusFrame < cs.enter) p.statusFrame++
+    if (p.statusFrame === cs.enter) chargeTick(p, def, cs, input, prev)
+    return
+  }
   const hold = def.moves[p.moveId]?.hold
   if (hold && p.statusFrame === hold.frame && (input.buttons & hold.button) !== 0) return
   const cf = def.moves[p.moveId]?.chargeFrame
