@@ -138,7 +138,7 @@ export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput
   // Ledge grab: falling (not in hitstun), stick toward the stage and not down, within ledgeRange
   // of the hanging position on both axes, feet below the platform top, ledge free. Not on the
   // frame the player let go, nor until ledgeCooldown runs out, so a release cannot instantly regrab.
-  if (!wasHanging && p.ledgeCooldown <= 0 && p.status === 'fall' && !p.grounded && p.vy >= 0 && p.hitstun <= 0 && !isDown(input)) {
+  if (!wasHanging && p.ledgeCooldown <= 0 && (p.status === 'fall' || p.status === 'freefall') && !p.grounded && p.vy >= 0 && p.hitstun <= 0 && !isDown(input)) {
     const ls = ledges(stage)
     for (let i = 0; i < ls.length; i++) {
       const l = ls[i]

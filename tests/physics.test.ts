@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import { toFixed } from '../src/sim/fixed'
-import { applyJumpsquat, applyMovement, JUMPSQUAT } from '../src/sim/physics'
+import { applyJumpsquat, applyLag, applyMovement, JUMPSQUAT } from '../src/sim/physics'
 import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type PlayerState } from '../src/sim/types'
@@ -223,20 +223,19 @@ test('airborne attack: movable aerial drifts, non-movable move does not; gravity
   expect(b.jumpsLeft).toBe(1); expect(b.vy).toBe(2 * st.gravity)
 })
 
-test('landing during an aerial cuts the move to landingLag frames with no hitbox left', () => {
+test('landing during an aerial ends the move in landingLag frames of landing lag, no hitbox left', () => {
   const nair = def.moves.nair
   const len = nair.startup + nair.active + nair.endlag
   const p = airborne(0, -toFixed(2))
   p.vy = toFixed(4); p.status = 'attack'; p.moveId = 'nair'; p.statusFrame = nair.startup // active
   run(p, NEUTRAL, 1)
-  expect(p.grounded).toBe(true); expect(p.status).toBe('attack')
-  expect(p.statusFrame).toBe(len - nair.landingLag!)
-  expect(p.statusFrame).toBeGreaterThanOrEqual(nair.startup + nair.active)
-  // Late in the move: landing never extends it.
+  expect(p.grounded).toBe(true); expect(p.status).toBe('landing')
+  expect(p.lag).toBe(nair.landingLag); expect(p.moveId).toBe(null)
+  // Late in the move: landing lag is still the fixed landingLag (the docs' convention).
   const q = airborne(0, -toFixed(2))
   q.vy = toFixed(4); q.status = 'attack'; q.moveId = 'nair'; q.statusFrame = len - 2
   run(q, NEUTRAL, 1)
-  expect(q.statusFrame).toBe(len - 2)
+  expect(q.status).toBe('landing'); expect(q.lag).toBe(nair.landingLag)
 })
 
 test('sliding off the ground while shielding drops the shield status', () => {
@@ -308,7 +307,7 @@ test('landing lag of a movable aerial: no run acceleration or turning on the gro
   const p = airborne(0, -toFixed(2))
   p.vy = toFixed(4); p.facing = 1; p.status = 'attack'; p.moveId = 'nair'; p.statusFrame = nair.startup
   run(p, NEUTRAL, 1) // lands: landing lag starts
-  expect(p.grounded).toBe(true); expect(p.status).toBe('attack'); expect(p.vx).toBe(0)
-  run(p, inp(BTN.LEFT), nair.landingLag! - 1)
-  expect(p.vx).toBe(0); expect(p.facing).toBe(1); expect(p.status).toBe('attack')
+  expect(p.grounded).toBe(true); expect(p.status).toBe('landing'); expect(p.vx).toBe(0)
+  for (let i = 0; i < nair.landingLag! - 1; i++) { applyLag(p); applyMovement(p, inp(BTN.LEFT), inp(BTN.LEFT), def, MAIN_STAGE) }
+  expect(p.vx).toBe(0); expect(p.facing).toBe(1); expect(p.status).toBe('landing')
 })

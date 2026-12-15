@@ -67,7 +67,9 @@ export interface MoveDef {
   active: number // frames the move can hit
   endlag: number // recovery frames after the last active frame
   hitboxes: HitboxDef[]
-  landingLag?: number // aerials: lag frames when landing mid-move
+  landingLag?: number // lag frames when landing mid-move (status 'landing')
+  freefall?: true // ending the move airborne leaves the player helpless ('freefall') until landing
+  freefallLandingLag?: number // landing lag out of that freefall (default 0)
   movable?: boolean // aerials: air drift still allowed while the move runs
   // Fires projectiles[kind] on statusFrame === frame from the body centre + (x, y) (facing right).
   spawn?: { frame: number; kind: number; x: number; y: number }

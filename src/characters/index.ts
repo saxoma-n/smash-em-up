@@ -28,6 +28,7 @@ export function validateCharacters(chars: Record<string, CharacterDef>): void {
       if (m.armor && !(Number.isInteger(m.armor.from) && Number.isInteger(m.armor.to) && m.armor.from >= 0 && m.armor.from <= m.armor.to)) {
         throw new Error(`character ${key}: move ${moveId} armor must be integer frames with 0 <= from <= to, got ${m.armor.from}..${m.armor.to}`)
       }
+      if (m.freefallLandingLag !== undefined && !m.freefall) throw new Error(`character ${key}: move ${moveId} freefallLandingLag needs freefall`)
       if (m.onLand !== undefined && !c.moves[m.onLand]) throw new Error(`character ${key}: move ${moveId} onLand names missing move ${m.onLand}`)
     }
   }

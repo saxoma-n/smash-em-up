@@ -73,14 +73,17 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   const st = def.stats
   // Shielding and dodging players do not run, turn, jump or drop (they still slide to a stop).
   const squat = p.status === 'jumpsquat'
-  const canAct = p.hitstun <= 0 && p.status !== 'shield' && p.status !== 'dodge' && !squat
+  const landing = p.status === 'landing'
+  const freefall = p.status === 'freefall'
+  // Freefall drifts but cannot jump; landing lag, like jumpsquat, takes no input at all.
+  const canAct = p.hitstun <= 0 && p.status !== 'shield' && p.status !== 'dodge' && !squat && !landing
   // A ground jump may also start from shield once shield stun is over (out of shield).
   const oosJump = p.status === 'shield' && p.shieldstun <= 0 && p.hitstun <= 0
   // During a move: no jump or drop, and no run/turn/drift unless the move is movable; a movable
   // (aerial) move only drifts in the air, so its landing lag on the ground cannot run or turn.
   const move = p.status === 'attack' && p.moveId !== null ? def.moves[p.moveId] : undefined
   const attacking = p.status === 'attack'
-  const canJump = canAct && !attacking
+  const canJump = canAct && !attacking && !freefall
   const key = move ? motionAt(move, p.statusFrame) : undefined
   const dir = canAct && (!attacking || (move?.movable === true && !p.grounded)) ? horizontal(input) : 0
 
@@ -161,10 +164,11 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
         p.statusFrame = 0
         p.hitIds = []
       } else if (move?.landingLag !== undefined) {
-        // Landing mid-aerial: skip ahead so exactly landingLag frames remain (never extending the
-        // move, never re-entering its active frames).
-        const len = move.startup + move.active + move.endlag
-        p.statusFrame = Math.max(p.statusFrame, len - move.landingLag, move.startup + move.active)
+        // Landing mid-move: exactly landingLag frames of 'landing', wherever in the move it lands
+        // (the docs give landing lag as a fixed figure); the player acts on the lag-th frame after.
+        enterLag(p, move.landingLag)
+      } else if (freefall) {
+        enterLag(p, p.lag)
       }
     }
   }
@@ -173,6 +177,25 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
 
   if (p.grounded) setStatus(p, p.vx === 0 ? 'idle' : 'run')
   else setStatus(p, p.vy < 0 ? 'jump' : 'fall')
+}
+
+// Ends the current move or freefall in `lag` frames of landing lag (none: straight to idle).
+function enterLag(p: PlayerState, lag: number): void {
+  p.status = lag > 0 ? 'landing' : 'idle'
+  p.statusFrame = 0
+  p.lag = Math.max(0, lag)
+  p.moveId = null
+  p.hitIds = []
+}
+
+// Landing lag countdown (step runs it after jumpsquat, before move selection, so the player acts on
+// the lag-th frame after landing).
+export function applyLag(p: PlayerState): void {
+  if (p.status !== 'landing') return
+  if (--p.lag > 0) return
+  p.lag = 0
+  p.status = p.grounded ? 'idle' : 'fall'
+  p.statusFrame = 0
 }
 
 // Solid platforms are slabs (top y, bottom y + depth). A body overlapping one is pushed out along

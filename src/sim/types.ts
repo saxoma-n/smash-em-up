@@ -11,7 +11,7 @@ export const BTN = {
 export interface FrameInput { buttons: number; sx: number; sy: number }
 export const NEUTRAL: FrameInput = Object.freeze({ buttons: 0, sx: 0, sy: 0 })
 
-export type Status = 'idle' | 'run' | 'jump' | 'fall' | 'attack' | 'hitstun' | 'shield' | 'dodge' | 'ledge' | 'dead' | 'jumpsquat'
+export type Status = 'idle' | 'run' | 'jump' | 'fall' | 'attack' | 'hitstun' | 'shield' | 'dodge' | 'ledge' | 'dead' | 'jumpsquat' | 'landing' | 'freefall'
 
 // All positions and velocities are fixed-point (256 units = 1 px). Plain data only.
 export interface PlayerState {
@@ -41,6 +41,7 @@ export interface PlayerState {
   charge: number // frames the current move was charged (smashes; 0 otherwise, reset by startMove)
   hitlag: number // frames left frozen by a hit (step skips the player and its timers while > 0)
   shieldstun: number // frames left stuck in shield after a shield hit (no drop, dodge, jump or attack)
+  lag: number // 'landing': lag frames left; 'freefall': the landing lag it will land into
 }
 
 // A projectile in flight. x/y is the box centre (fixed-point); kind indexes the owner's

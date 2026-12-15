@@ -231,6 +231,7 @@ export function checkKOs(state: GameState, stage: Stage): void {
     p.hitstun = 0
     p.hitlag = 0
     p.shieldstun = 0
+    p.lag = 0
     p.invuln = 0
     p.moveId = null
     p.hitIds = []

@@ -133,7 +133,9 @@ export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput
   }
   p.statusFrame++
   if (p.statusFrame >= moveLength(def, p.moveId)) {
-    p.status = p.grounded ? 'idle' : 'fall'
+    const m = def.moves[p.moveId]
+    p.status = p.grounded ? 'idle' : m.freefall ? 'freefall' : 'fall'
+    if (p.status === 'freefall') p.lag = m.freefallLandingLag ?? 0
     p.statusFrame = 0
     p.moveId = null
     p.hitIds = []
