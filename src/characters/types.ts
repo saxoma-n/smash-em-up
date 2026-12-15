@@ -38,10 +38,11 @@ export interface HitboxDef {
   activeFrom: number
   activeTo: number
   group: number // multi-hit: a move hits each target at most once per group per move use (0 = single-hit)
+  shieldstun?: number // frames a shield hit stuns the defender; default shieldstunFor (sim/combat.ts)
 }
 
 // Hit stats shared by hitboxes and projectiles (what knockback and hitstun read).
-export type HitStats = Pick<HitboxDef, 'damage' | 'baseKb' | 'kbGrowth' | 'angle' | 'hitstun'>
+export type HitStats = Pick<HitboxDef, 'damage' | 'baseKb' | 'kbGrowth' | 'angle' | 'hitstun' | 'shieldstun'>
 
 // One projectile type. Sizes, speeds and gravity are fixed-point; vx is facing right (mirrored by
 // facing at spawn); gravity is added to vy each frame; life is in frames.

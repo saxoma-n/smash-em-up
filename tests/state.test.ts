@@ -34,8 +34,9 @@ test('checksum output is pinned (guards against accidental hash changes)', () =>
   // re-pinned when the fixture charId changed from 'bruiser' to 'tester' (charId is hashed)
   // re-pinned when events joined the hash
   // re-pinned when hitlag joined the hash
+  // re-pinned when shieldstun joined the hash
   const g = createGame(['tester','tester','tester'], 3, 42); g.players.forEach(p => { p.shield = 0 }); g.players[1].moveId = 'jab'; g.players[2].hitIds.push(0, 3); g.players[0].vx = -1234; g.winner = -1
-  expect(checksum(g)).toBe(1243743397)
+  expect(checksum(g)).toBe(677256133)
 })
 test('changing any player field changes the checksum', () => {
   const g = createGame(['tester','tester'], 3, 1); const base = checksum(g)

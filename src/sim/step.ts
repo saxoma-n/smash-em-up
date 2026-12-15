@@ -51,7 +51,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
   stepProjectiles(s, defs, stage)
   resolveHits(s, defs)
   checkKOs(s, stage)
-  s.players.forEach((p, i) => { if (p.status !== 'dead' && !frozen[i]) tickTimers(p) })
+  s.players.forEach((p, i) => { if (p.status !== 'dead' && !frozen[i]) tickTimers(p, s.events.some(e => e.kind === 'shield' && e.target === i)) })
   s.frame++
   return s
 }

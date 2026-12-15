@@ -54,7 +54,7 @@ const flicked = (now: number, before: number) => Math.abs(now) > STICK_FLICK && 
 // Picks the move to start this frame, or null. Pure: does not touch p.
 // ATTACK wins over SPECIAL when both are pressed on the same frame.
 export function selectMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef = CHARACTERS[p.charId]): string | null {
-  if (!ACTIONABLE.includes(p.status) || p.hitstun > 0) return null
+  if (!ACTIONABLE.includes(p.status) || p.hitstun > 0 || p.shieldstun > 0) return null
   const sx = stickX(input)
   const sy = stickY(input)
   const ax = Math.abs(sx)

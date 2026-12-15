@@ -30,6 +30,12 @@ export function hitlagFor(damageTenths: number): number {
   return Math.min(15, Math.max(3, 3 + Math.floor(damageTenths / 25)))
 }
 
+// Shield stun of a hit: its explicit shieldstun, else about 0.8 frames per percent + 2.
+// Shield advantage after a hit on doc frame h of a T-frame move is shieldstun - (T - h).
+export function shieldstunFor(hb: HitStats): number {
+  return hb.shieldstun ?? Math.floor((hb.damage * 8) / 100) + 2
+}
+
 // Launch speed (fixed-point px/frame) for a target at `percent` tenths (before this hit's damage).
 // baseKb at 0%, plus kbGrowth per 100% at weight 100; weight divides only the growth term, so
 // heavier fighters fly less at high percent and the result is never below baseKb.
@@ -152,6 +158,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     if (shielded) {
       // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of
       // damage, and breaks (60-frame stun, see defense.ts) when it reaches 0.
+      target.shieldstun = shieldstunFor(hb)
       target.shield -= Math.floor((hb.damage * FP) / 10)
       if (target.shield <= 0) breakShield(target)
       continue
@@ -181,7 +188,10 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
 }
 
 // Per-frame countdowns (step calls this once per player per frame).
-export function tickTimers(p: PlayerState): void {
+// shieldHit: the player's shield was hit this frame, so its fresh shield stun is not counted yet
+// (shield stun s then blocks exactly the next s unfrozen frames).
+export function tickTimers(p: PlayerState, shieldHit = false): void {
+  if (p.shieldstun > 0 && !shieldHit) p.shieldstun--
   if (p.hitstun > 0) {
     p.hitstun--
     if (p.hitstun === 0 && p.status === 'hitstun') {
@@ -220,6 +230,7 @@ export function checkKOs(state: GameState, stage: Stage): void {
     p.vy = 0
     p.hitstun = 0
     p.hitlag = 0
+    p.shieldstun = 0
     p.invuln = 0
     p.moveId = null
     p.hitIds = []

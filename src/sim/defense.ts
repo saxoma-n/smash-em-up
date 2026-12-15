@@ -77,6 +77,7 @@ export function breakShield(p: PlayerState): void {
   p.status = 'hitstun'
   p.statusFrame = 0
   p.hitstun = SHIELD_BREAK_STUN
+  p.shieldstun = 0
   p.moveId = null
   p.vx = 0
 }
@@ -97,6 +98,7 @@ function release(p: PlayerState, def: CharacterDef): void {
 export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef,
   stage: Stage, players: readonly PlayerState[]): void {
   if (p.status === 'dead' || p.respawn > 0) return
+  if (p.shieldstun > 0 && p.status === 'shield') return // stuck in shield: no drain, drop or dodge
   const st = def.stats
   const wasHanging = p.status === 'ledge'
 

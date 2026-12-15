@@ -40,6 +40,7 @@ export interface PlayerState {
   armorDmg: number // damage absorbed by armor during the current move use (reset by startMove)
   charge: number // frames the current move was charged (smashes; 0 otherwise, reset by startMove)
   hitlag: number // frames left frozen by a hit (step skips the player and its timers while > 0)
+  shieldstun: number // frames left stuck in shield after a shield hit (no drop, dodge, jump or attack)
 }
 
 // A projectile in flight. x/y is the box centre (fixed-point); kind indexes the owner's

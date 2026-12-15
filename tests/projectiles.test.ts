@@ -109,7 +109,8 @@ test('shielded target: shield -= damage*256, no percent or launch, projectile de
   s = run(s, 20, [NEUTRAL, { buttons: BTN.SHIELD, sx: 0, sy: 0 }, NEUTRAL])
   const [, shielder, behind] = s.players
   expect(shielder.percent).toBe(0); expect(shielder.vx).toBe(0); expect(shielder.status).toBe('shield')
-  expect(shielder.shield).toBe(st.shieldMax - 5 * 256 - 20 * SHIELD_DRAIN)
+  // The shield does not drain during its 6 frames of shield stun (shieldstunFor: 5.0% -> 6).
+  expect(shielder.shield).toBe(st.shieldMax - 5 * 256 - (20 - 6) * SHIELD_DRAIN)
   expect(behind.percent).toBe(0)
   expect(s.projectiles).toEqual([])
 })
