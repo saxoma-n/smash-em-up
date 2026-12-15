@@ -12,10 +12,10 @@ import type { FrameInput, GameState } from './types'
 // inputs[i] / prevInputs[i] are player i's input this frame and last frame (edges are read from
 // the pair). defs maps charId to character data (tests pass synthetic characters). Order, players
 // always in index order and projectiles in array order:
-//   1. per player: defense -> move advance/select -> movement
+//   1. per player: defense -> move advance/select -> movement (a player in hitlag only counts it down)
 //      (skipped for dead players and for players waiting to respawn, who stay parked at spawn)
 //   2. spawnProjectiles -> stepProjectiles -> resolveHits (players, then projectiles) -> checkKOs
-//   3. tickTimers for every player that is not dead
+//   3. tickTimers for every player that is not dead and was not frozen this frame
 //   4. frame++
 // Defense must run before movement: a ledge JUMP is released by defense and jumped by physics on
 // the same frame, and invulnerability set by defense is read by resolveHits before tickTimers.
@@ -30,9 +30,12 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
   if (s.over) return s
   s.events = []
 
+  const frozen: boolean[] = []
   for (let i = 0; i < n; i++) {
     const p = s.players[i]
     if (p.status === 'dead' || p.respawn > 0) continue
+    // Hitlag: frozen in place (no defense, move, movement or timers); hitboxes stay live in resolveHits.
+    if (p.hitlag > 0) { p.hitlag--; frozen[i] = true; continue }
     const def = defs[p.charId]
     const input = inputs[i]
     const prev = prevInputs[i]
@@ -48,7 +51,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
   stepProjectiles(s, defs, stage)
   resolveHits(s, defs)
   checkKOs(s, stage)
-  for (const p of s.players) if (p.status !== 'dead') tickTimers(p)
+  s.players.forEach((p, i) => { if (p.status !== 'dead' && !frozen[i]) tickTimers(p) })
   s.frame++
   return s
 }

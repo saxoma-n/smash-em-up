@@ -25,6 +25,11 @@ export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
 export const ARMOR_BREAK = 200 // tenths of a percent: damage armor absorbs in one move use before it breaks
 export const ARMOR_BREAK_STUN = 20 // extra hitstun frames on the hit that breaks armor
 
+// Hit freeze in frames for a hit of damageTenths: 3 + 1 per 2.5%, 3..15 (rules.md: 3 to 15 frames).
+export function hitlagFor(damageTenths: number): number {
+  return Math.min(15, Math.max(3, 3 + Math.floor(damageTenths / 25)))
+}
+
 // Launch speed (fixed-point px/frame) for a target at `percent` tenths (before this hit's damage).
 // baseKb at 0%, plus kbGrowth per 100% at weight 100; weight divides only the growth term, so
 // heavier fighters fly less at high percent and the result is never below baseKb.
@@ -135,6 +140,15 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
   evs.sort((a, b) => a.rank - b.rank)
   for (const { e } of evs) state.events.push(e)
   for (const { attacker, move, projectile, facing, target, hb, kb, shielded } of hits) {
+    // Hitlag: a melee hit (body or shield) freezes attacker and target; a projectile body hit freezes
+    // only the target; a projectile shield hit freezes nobody (the doc's projectile shield advantage
+    // assumes no freeze). Several hits on a frame keep the largest.
+    const hl = hitlagFor(hb.damage)
+    if (!projectile) {
+      const a = state.players[attacker]
+      a.hitlag = Math.max(a.hitlag, hl)
+      target.hitlag = Math.max(target.hitlag, hl)
+    } else if (!shielded) target.hitlag = Math.max(target.hitlag, hl)
     if (shielded) {
       // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of
       // damage, and breaks (60-frame stun, see defense.ts) when it reaches 0.
@@ -205,6 +219,7 @@ export function checkKOs(state: GameState, stage: Stage): void {
     p.vx = 0
     p.vy = 0
     p.hitstun = 0
+    p.hitlag = 0
     p.invuln = 0
     p.moveId = null
     p.hitIds = []
