@@ -42,6 +42,8 @@ export interface PlayerState {
   hitlag: number // frames left frozen by a hit (step skips the player and its timers while > 0)
   shieldstun: number // frames left stuck in shield after a shield hit (no drop, dodge, jump or attack)
   lag: number // 'landing': lag frames left; 'freefall': the landing lag it will land into
+  airStallUsed: number // 1 once a move's air stall was used this airtime (reset on landing, ledge, KO)
+  stallLeft: number // air-stall frames left (vy held at 0, no gravity)
 }
 
 // A projectile in flight. x/y is the box centre (fixed-point); kind indexes the owner's

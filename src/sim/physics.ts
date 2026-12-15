@@ -119,7 +119,9 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   if (key?.vy !== undefined && key.vy < 0 && p.grounded) leaveGround(p, st.maxJumps)
 
   // Gravity (scaled by the motion key), then the key's vy override, which may exceed fallSpeed.
-  if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
+  // An air stall (MoveDef.airStall) holds vy at 0 instead.
+  if (!p.grounded && p.stallLeft > 0) { p.stallLeft--; p.vy = 0 }
+  else if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
   if (key?.vy !== undefined) p.vy = key.vy
 
   // Integrate.
@@ -157,6 +159,8 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
       p.onPlatform = pl.id
       p.jumpsLeft = st.maxJumps
       p.upSpecialUsed = 0
+      p.airStallUsed = 0
+      p.stallLeft = 0
       // Landing mid-move with onLand switches moves (fresh hitIds, so it can hit the same targets).
       // `move` still names the old move below; nothing after this reads it this frame.
       if (move?.onLand !== undefined) {

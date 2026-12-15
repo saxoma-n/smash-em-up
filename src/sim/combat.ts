@@ -236,6 +236,8 @@ export function checkKOs(state: GameState, stage: Stage): void {
     p.moveId = null
     p.hitIds = []
     p.upSpecialUsed = 0
+    p.airStallUsed = 0
+    p.stallLeft = 0
     p.statusFrame = 0
     p.grounded = false
     p.onPlatform = -1

@@ -43,11 +43,11 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     applyJumpsquat(p, def)
     applyLag(p)
     // A running move advances; one that ends this frame frees the player to start the next.
-    if (p.status === 'attack') advanceMove(p, def, input)
+    if (p.status === 'attack') advanceMove(p, def, input, prev)
     const chained = chainMove(p, input, prev, def)
-    if (chained !== null) startMove(p, chained, input)
+    if (chained !== null) startMove(p, chained, input, def)
     const id = selectMove(p, input, prev, def)
-    if (id !== null) startMove(p, id, input)
+    if (id !== null) startMove(p, id, input, def)
     applyMovement(p, input, prev, def, stage)
   }
 

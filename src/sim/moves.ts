@@ -103,7 +103,7 @@ function pickMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: Char
 
 // Enters a move selected by selectMove. Grounded forward moves and side special (ground or air)
 // turn to face the stick. Starting uspecial spends it until landing, ledge grab or respawn.
-export function startMove(p: PlayerState, moveId: string, input: FrameInput): void {
+export function startMove(p: PlayerState, moveId: string, input: FrameInput, def: CharacterDef | undefined = CHARACTERS[p.charId]): void {
   p.status = 'attack'
   p.statusFrame = 0
   p.moveId = moveId
@@ -111,6 +111,8 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput): vo
   p.charge = 0
   p.armorDmg = 0
   if (moveId === 'uspecial') p.upSpecialUsed = 1
+  const stall = def?.moves[moveId]?.airStall
+  if (stall && !p.grounded && p.airStallUsed === 0) { p.airStallUsed = 1; p.stallLeft = stall.frames }
   const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
   const sx = cx !== 0 && p.grounded && (moveId === 'fsmash' || moveId === 'smash') ? cx * STICK_MAX : stickX(input)
   const turns = moveId === 'sspecial' || moveId === 'sspecialSmash' || (p.grounded && (moveId === 'ftilt' || moveId === 'ftiltHi' || moveId === 'ftiltLo' || moveId === 'smash' || moveId === 'fsmash'))
@@ -136,8 +138,10 @@ function moveLength(def: CharacterDef, moveId: string): number {
 // Ending returns to idle (grounded) or fall (airborne) and clears hitIds.
 // input is this frame's: holding ATTACK or any right-stick direction at a move's chargeFrame
 // charges it (statusFrame stays put) until release or CHARGE_MAX.
-export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput = NEUTRAL): void {
+export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput = NEUTRAL, _prev: FrameInput = NEUTRAL): void {
   if (p.status !== 'attack' || p.moveId === null) return
+  const hold = def.moves[p.moveId]?.hold
+  if (hold && p.statusFrame === hold.frame && (input.buttons & hold.button) !== 0) return
   const cf = def.moves[p.moveId]?.chargeFrame
   if (cf === p.statusFrame && p.charge < CHARGE_MAX && (input.buttons & (BTN.ATTACK | C_ANY)) !== 0) {
     p.charge++

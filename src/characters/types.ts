@@ -68,6 +68,10 @@ export interface MoveDef {
   endlag: number // recovery frames after the last active frame
   hitboxes: HitboxDef[]
   landingLag?: number // lag frames when landing mid-move (status 'landing')
+  // Held moves: while statusFrame === hold.frame and `button` is held, the move does not advance
+  // (minimum length = the move's own length; release plays the rest, e.g. the endlag).
+  hold?: { frame: number; button: number }
+  airStall?: { frames: number } // first use per airtime: vy = 0 and no gravity for `frames` frames
   chain?: { next: string; from: number; to: number } // ATTACK pressed on statusFrame from..to cancels into next (jab chains)
   freefall?: true // ending the move airborne leaves the player helpless ('freefall') until landing
   freefallLandingLag?: number // landing lag out of that freefall (default 0)
