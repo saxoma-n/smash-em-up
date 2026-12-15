@@ -1,5 +1,6 @@
 import type { CharacterDef } from '../characters/types'
 import { fmul } from './fixed'
+import { cosFP, sinFP, stickAngle } from './trig'
 import { motionAt } from './moves'
 import type { Stage } from './stage'
 import { BTN, type FrameInput, type PlayerState, type Status } from './types'
@@ -114,13 +115,32 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
     p.y += 1 // start just below the top so the landing check does not catch it again
   }
 
+  // Thrust (MoveDef.thrust): velocity along a stick-steered angle, gravity off.
+  const thrust = move?.thrust
+  const thrusting = thrust !== undefined && p.statusFrame >= thrust.from && p.statusFrame <= thrust.to
+  if (thrusting) {
+    const sx = (input.buttons & (BTN.LEFT | BTN.RIGHT)) ? horizontal(input) * 127 : input.sx
+    const sy = (input.buttons & BTN.UP) ? -127 : (input.buttons & BTN.DOWN) ? 127 : input.sy
+    const want = stickAngle(sx, sy, thrust.minAngle)
+    if (p.statusFrame === thrust.from) {
+      if (Math.abs(sx) >= STICK_DEADZONE) p.facing = sx > 0 ? 1 : -1
+      p.thrustAngle = want
+    } else {
+      p.thrustAngle += Math.max(-thrust.turnRate, Math.min(thrust.turnRate, want - p.thrustAngle))
+    }
+    p.vx = p.facing * fmul(thrust.speed, cosFP(p.thrustAngle)) + 0
+    p.vy = -fmul(thrust.speed, sinFP(p.thrustAngle)) + 0
+    if (p.grounded && p.vy < 0) leaveGround(p, st.maxJumps)
+  }
+
   // A rising motion key lifts a grounded player off before the ground glue below can catch it.
   // Like walking off an edge, that forfeits the ground jump and keeps the air jumps.
   if (key?.vy !== undefined && key.vy < 0 && p.grounded) leaveGround(p, st.maxJumps)
 
   // Gravity (scaled by the motion key), then the key's vy override, which may exceed fallSpeed.
   // An air stall (MoveDef.airStall) holds vy at 0 instead.
-  if (!p.grounded && p.stallLeft > 0) { p.stallLeft--; p.vy = 0 }
+  if (thrusting) { /* velocity set above */ }
+  else if (!p.grounded && p.stallLeft > 0) { p.stallLeft--; p.vy = 0 }
   else if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
   if (key?.vy !== undefined) p.vy = key.vy
 

@@ -73,6 +73,10 @@ export interface MoveDef {
   endlag: number // recovery frames after the last active frame
   hitboxes: HitboxDef[]
   landingLag?: number // lag frames when landing mid-move (status 'landing')
+  // Steerable thrust: on statusFrame from..to the player flies at `speed` (FP px/frame) along an angle
+  // (degrees, minAngle..90 above horizontal, facing-relative) that follows the stick, turning at most
+  // turnRate a frame; no gravity. Facing is set from the stick on the first frame (sim/physics.ts).
+  thrust?: { from: number; to: number; speed: number; minAngle: number; turnRate: number }
   // Stored-charge special (on 'nspecial'): after `enter` frames it charges storedCharge one frame per
   // frame up to max; SPECIAL fires fireMove, SHIELD stores (cancelFrames of lag), full stores and ends.
   // Pressed with full charge, or in the air, it goes straight to fireMove (sim/moves.ts).

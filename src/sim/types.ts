@@ -44,6 +44,7 @@ export interface PlayerState {
   lag: number // 'landing': lag frames left; 'freefall': the landing lag it will land into
   airStallUsed: number // 1 once a move's air stall was used this airtime (reset on landing, ledge, KO)
   stallLeft: number // air-stall frames left (vy held at 0, no gravity)
+  thrustAngle: number // current thrust angle (MoveDef.thrust), degrees, facing-relative
   storedCharge: number // stored-charge special frames (MoveDef.chargeSpecial); kept until fired or KO'd
 }
 

@@ -35,3 +35,22 @@ export function sinFP(deg: number): number {
 export function cosFP(deg: number): number {
   return SIN[norm(deg + 90)]
 }
+
+const STICK_NEUTRAL = 24 // matches the move-selection deadzone
+
+// The angle (degrees, minAngle..90) a stick points along, folded to face forward: among angles whose
+// direction (cos a, sin a) points the same way as (|sx|, -sy), the one with the smallest perpendicular
+// component |  |sx| sin a + sy cos a | (first on ties); minAngle when none does (stick down or
+// back-down); 90 (straight up) for a neutral stick. Integer-only (no Math.atan2), so the sim stays
+// deterministic.
+export function stickAngle(sx: number, sy: number, minAngle: number): number {
+  if (Math.abs(sx) < STICK_NEUTRAL && Math.abs(sy) < STICK_NEUTRAL) return 90
+  const ax = Math.abs(sx)
+  let best = minAngle, bestPerp = Infinity
+  for (let a = minAngle; a <= 90; a++) {
+    if (ax * cosFP(a) - sy * sinFP(a) <= 0) continue
+    const perp = Math.abs(ax * sinFP(a) + sy * cosFP(a))
+    if (perp < bestPerp) { bestPerp = perp; best = a }
+  }
+  return best
+}
