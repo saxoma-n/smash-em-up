@@ -35,10 +35,11 @@ export function projectileStats(pd: ProjectileDef, pr: Projectile): ProjectileSt
   }
 }
 
-// Fires each attacking player's move spawn on its spawn frame, players in index order.
-export function spawnProjectiles(state: GameState, defs: Record<string, CharacterDef>): void {
+// Fires each attacking player's move spawn on its spawn frame, players in index order. frozen[i]:
+// player i was frozen in hitlag this frame, so its statusFrame did not advance and it must not fire again.
+export function spawnProjectiles(state: GameState, defs: Record<string, CharacterDef>, frozen: readonly boolean[] = []): void {
   for (const p of state.players) {
-    if (p.status !== 'attack' || p.moveId === null || p.respawn > 0) continue
+    if (p.status !== 'attack' || p.moveId === null || p.respawn > 0 || frozen[p.id]) continue
     const def = defs[p.charId]
     const sp = def.moves[p.moveId]?.spawn
     if (!sp || p.statusFrame !== sp.frame || state.projectiles.length >= MAX_PROJECTILES) continue

@@ -152,7 +152,13 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   // Ground: stay glued to the platform, or walk off its edge.
   if (p.grounded) {
     const plat = platformById(stage, p.onPlatform)
-    if (!plat || p.x < plat.x1 || p.x > plat.x2) {
+    if (plat && squat && (p.x < plat.x1 || p.x > plat.x2)) {
+      // Jumpsquat holds the player at the edge, so the coming ground jump never costs the air jump.
+      p.x = p.x < plat.x1 ? plat.x1 : plat.x2
+      p.vx = 0
+      p.y = plat.y
+      p.vy = 0
+    } else if (!plat || p.x < plat.x1 || p.x > plat.x2) {
       leaveGround(p, st.maxJumps)
     } else {
       p.y = plat.y

@@ -56,7 +56,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     }
   }
 
-  spawnProjectiles(s, defs)
+  spawnProjectiles(s, defs, frozen)
   stepProjectiles(s, defs, stage)
   resolveHits(s, defs)
   checkKOs(s, stage)

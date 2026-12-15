@@ -53,8 +53,8 @@ export function measureOosFrame(def: CharacterDef, action: 'nair' | 'bair' | 'us
     nair: { buttons: BTN.ATTACK, sx: 0, sy: 0 },
     bair: { buttons: BTN.ATTACK | BTN.LEFT, sx: 0, sy: 0 },
     dspecial: { buttons: BTN.SPECIAL | BTN.DOWN, sx: 0, sy: 0 },
-    usmash: { buttons: BTN.ATTACK | BTN.UP, sx: 0, sy: 0 }, // releasing shield on the same frame (holding it + a direction spot-dodges)
-    uspecial: { buttons: BTN.SPECIAL | BTN.UP, sx: 0, sy: 0 },
+    usmash: { buttons: BTN.ATTACK | BTN.UP | BTN.SHIELD, sx: 0, sy: 0 }, // shield still held
+    uspecial: { buttons: BTN.SPECIAL | BTN.UP | BTN.SHIELD, sx: 0, sy: 0 },
   }
   const jumps = action === 'nair' || action === 'bair' || action === 'dspecial'
   let prev: FrameInput = SHIELD

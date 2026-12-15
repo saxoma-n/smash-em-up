@@ -182,6 +182,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       target.vx = clamp((bx - target.x) >> 2)
       target.vy = clamp((by - (target.y - (defs[target.charId].stats.height >> 1))) >> 2)
       if (target.vy < 0) { target.grounded = false; target.onPlatform = -1 }
+      target.stallLeft = 0 // a hit ends an air stall
       target.hitstun = hb.hitstun
       target.status = 'hitstun'
       target.statusFrame = 0
@@ -194,6 +195,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     // Launching must leave the ground, or physics would glue the target back to the platform.
     target.grounded = false
     target.onPlatform = -1
+    target.stallLeft = 0 // a hit ends an air stall, so it cannot cancel the launch
     target.hitstun = hitstunFor(hb, kb) + (broke ? ARMOR_BREAK_STUN : 0)
     target.status = 'hitstun'
     target.statusFrame = 0

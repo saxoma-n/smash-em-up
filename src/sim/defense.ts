@@ -78,6 +78,7 @@ export function breakShield(p: PlayerState): void {
   p.statusFrame = 0
   p.hitstun = SHIELD_BREAK_STUN
   p.shieldstun = 0
+  p.stallLeft = 0
   p.moveId = null
   p.vx = 0
 }
@@ -122,7 +123,10 @@ export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput
 
   const shieldHeld = (input.buttons & BTN.SHIELD) !== 0
   const canDefend = p.grounded && p.hitstun <= 0 && CAN_DEFEND.includes(p.status)
-  if (canDefend && shieldHeld && anyDir(input) && !anyDir(prev)) {
+  // A direction pressed together with ATTACK, SPECIAL or JUMP is that action out of shield (up smash,
+  // up special, a jump), not a spot dodge.
+  const acting = pressed(input, prev, BTN.ATTACK) || pressed(input, prev, BTN.SPECIAL) || pressed(input, prev, BTN.JUMP)
+  if (canDefend && shieldHeld && anyDir(input) && !anyDir(prev) && !acting) {
     setStatus(p, 'dodge') // spot dodge in place
     p.vx = 0
     p.invuln = Math.max(p.invuln, st.dodgeInvuln)
