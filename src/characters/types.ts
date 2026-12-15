@@ -68,6 +68,10 @@ export interface MoveDef {
   endlag: number // recovery frames after the last active frame
   hitboxes: HitboxDef[]
   landingLag?: number // lag frames when landing mid-move (status 'landing')
+  // Reflector: while statusFrame is in from..to, an opponent projectile overlapping the box (body
+  // centre offset, facing right, fixed-point) is turned around: it now belongs to this player, flies
+  // at |vx| * speedMul / 256 in this player's facing, and deals damage * damageMul / 256 (sim/combat.ts).
+  reflect?: { from: number; to: number; x: number; y: number; w: number; h: number; damageMul: number; speedMul: number }
   // Held moves: while statusFrame === hold.frame and `button` is held, the move does not advance
   // (minimum length = the move's own length; release plays the rest, e.g. the endlag).
   hold?: { frame: number; button: number }

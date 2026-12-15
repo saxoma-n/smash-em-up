@@ -99,6 +99,7 @@ function worldAngle(angle: number, facing: 1 | -1): number {
 // frame, launches along its own facing, and is removed after the hits apply if it hit anything
 // (a shield included), so it can never reach a player behind a shield on a later frame.
 export function resolveHits(state: GameState, defs: Record<string, CharacterDef>): void {
+  reflectProjectiles(state, defs)
   const hits: Hit[] = []
   for (const attacker of state.players) {
     if (outOfPlay(attacker)) continue
@@ -125,7 +126,8 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
   }
   const spent = new Set<number>() // indexes of projectiles that hit something this frame
   state.projectiles.forEach((pr, i) => {
-    const pd = projectileDef(state, pr, defs)
+    const base = projectileDef(state, pr, defs)
+    const pd = pr.dmgScale === FP ? base : { ...base, damage: fmul(base.damage, pr.dmgScale) }
     for (const target of state.players) {
       if (target.id === pr.owner || outOfPlay(target) || target.invuln > 0) continue
       const ts = defs[target.charId].stats
@@ -185,6 +187,30 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     target.hitIds = []
   }
   if (spent.size > 0) state.projectiles = state.projectiles.filter((_, i) => !spent.has(i))
+}
+
+// Reflectors (MoveDef.reflect), before hit detection: each projectile (array order) meeting the
+// active reflect box of a player other than its owner (first in index order) is turned around: it
+// now belongs to that player and flies in their facing at |vx| * speedMul, with its damage multiplier
+// times damageMul. Being the new owner, the reflector cannot be hit by it.
+export function reflectProjectiles(state: GameState, defs: Record<string, CharacterDef>): void {
+  for (const pr of state.projectiles) {
+    const pd = projectileDef(state, pr, defs)
+    for (const p of state.players) {
+      if (p.id === pr.owner || outOfPlay(p) || p.status !== 'attack' || p.moveId === null) continue
+      const def = defs[p.charId]
+      const r = def.moves[p.moveId]?.reflect
+      if (!r || p.statusFrame < r.from || p.statusFrame > r.to) continue
+      if (!overlaps(p.x + p.facing * r.x, p.y - (def.stats.height >> 1) + r.y, r.w, r.h, pr.x, pr.y, pd.w, pd.h)) continue
+      state.events.push({ kind: 'reflect', x: pr.x, y: pr.y, attacker: p.id, target: pr.owner, damage: 0, angle: 0 })
+      pr.owner = p.id
+      pr.facing = p.facing
+      pr.vx = p.facing * fmul(Math.abs(pr.vx), r.speedMul) + 0
+      pr.dmgScale = fmul(pr.dmgScale, r.damageMul)
+      pr.reflected++
+      break
+    }
+  }
 }
 
 // Per-frame countdowns (step calls this once per player per frame).

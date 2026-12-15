@@ -46,10 +46,11 @@ export interface PlayerState {
   stallLeft: number // air-stall frames left (vy held at 0, no gravity)
 }
 
-// A projectile in flight. x/y is the box centre (fixed-point); kind indexes the owner's
-// CharacterDef.projectiles, which holds its size, gravity and hit stats.
+// A projectile in flight. x/y is the box centre (fixed-point); kind indexes CharacterDef.projectiles
+// of charId (the shooter), which holds its size, gravity and hit stats.
 export interface Projectile {
-  owner: number // player id
+  owner: number // player id (changes when reflected)
+  charId: string // the character whose projectiles[kind] defines it (set at spawn, never changes)
   kind: number
   x: number
   y: number
@@ -57,6 +58,8 @@ export interface Projectile {
   vy: number
   facing: 1 | -1 // launch direction of its hits
   life: number // frames left; removed at 0
+  dmgScale: number // FP damage multiplier (256 at spawn; reflectors multiply it)
+  reflected: number // times reflected
 }
 
 // What happened this frame, for the renderer (sparks, smoke, pillars, shakes) and later audio.

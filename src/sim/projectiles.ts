@@ -1,4 +1,5 @@
 import type { CharacterDef, ProjectileDef } from '../characters/types'
+import { FP } from './fixed'
 import type { Stage } from './stage'
 import type { GameState, Projectile } from './types'
 
@@ -8,8 +9,8 @@ import type { GameState, Projectile } from './types'
 
 export const MAX_PROJECTILES = 8 // per game; a spawn at the cap is skipped
 
-export function projectileDef(state: GameState, pr: Projectile, defs: Record<string, CharacterDef>): ProjectileDef {
-  return defs[state.players[pr.owner].charId].projectiles![pr.kind]
+export function projectileDef(_state: GameState, pr: Projectile, defs: Record<string, CharacterDef>): ProjectileDef {
+  return defs[pr.charId].projectiles![pr.kind]
 }
 
 // Fires each attacking player's move spawn on its spawn frame, players in index order.
@@ -21,10 +22,10 @@ export function spawnProjectiles(state: GameState, defs: Record<string, Characte
     if (!sp || p.statusFrame !== sp.frame || state.projectiles.length >= MAX_PROJECTILES) continue
     const pd = def.projectiles![sp.kind]
     state.projectiles.push({
-      owner: p.id, kind: sp.kind,
+      owner: p.id, charId: p.charId, kind: sp.kind,
       x: p.x + p.facing * sp.x + 0, // + 0 normalises -0 (JSON round trip)
       y: p.y - (def.stats.height >> 1) + sp.y,
-      vx: p.facing * pd.vx + 0, vy: pd.vy, facing: p.facing, life: pd.life,
+      vx: p.facing * pd.vx + 0, vy: pd.vy, facing: p.facing, life: pd.life, dmgScale: FP, reflected: 0,
     })
   }
 }

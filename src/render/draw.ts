@@ -454,7 +454,7 @@ const PROJ_COLOR: Record<string, string> = { gecko: '#8fe05a', marco: '#8a4426' 
 function drawProjectiles(ctx: CanvasRenderingContext2D, s: GameState, debug: boolean, scale: number): void {
   ctx.save()
   for (const pr of s.projectiles) {
-    const id = s.players[pr.owner]?.charId ?? ''
+    const id = pr.charId
     const def = charDef(id)
     const { w, h } = def.projectiles?.[pr.kind] ?? { w: 2560, h: 2560 }
     const x = toPx(pr.x), y = toPx(pr.y), r = toPx(w) / 2

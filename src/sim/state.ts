@@ -76,8 +76,9 @@ const PLAYER_MIXERS: { [K in keyof PlayerState]-?: (v: PlayerState[K], mix: Mix,
 }
 const PLAYER_KEYS = Object.keys(PLAYER_MIXERS) as (keyof PlayerState)[]
 
-const PROJECTILE_MIXERS: { [K in keyof Projectile]-?: (v: Projectile[K], mix: Mix) => void } = {
+const PROJECTILE_MIXERS: { [K in keyof Projectile]-?: (v: Projectile[K], mix: Mix, mixStr: MixStr) => void } = {
   owner: (v, mix) => mix(v),
+  charId: (v, mix, mixStr) => mixStr(v),
   kind: (v, mix) => mix(v),
   x: (v, mix) => mix(v),
   y: (v, mix) => mix(v),
@@ -85,6 +86,8 @@ const PROJECTILE_MIXERS: { [K in keyof Projectile]-?: (v: Projectile[K], mix: Mi
   vy: (v, mix) => mix(v),
   facing: (v, mix) => mix(v),
   life: (v, mix) => mix(v),
+  dmgScale: (v, mix) => mix(v),
+  reflected: (v, mix) => mix(v),
 }
 const PROJECTILE_KEYS = Object.keys(PROJECTILE_MIXERS) as (keyof Projectile)[]
 
@@ -117,9 +120,9 @@ const GAME_MIXERS: { [K in keyof GameState]-?: (v: GameState[K], mix: Mix, mixSt
     mix(v.length)
     for (const p of v) for (const k of PLAYER_KEYS) (PLAYER_MIXERS[k] as (v: unknown, mix: Mix, mixStr: MixStr) => void)(p[k], mix, mixStr)
   },
-  projectiles: (v, mix) => {
+  projectiles: (v, mix, mixStr) => {
     mix(v.length)
-    for (const pr of v) for (const k of PROJECTILE_KEYS) PROJECTILE_MIXERS[k](pr[k] as never, mix)
+    for (const pr of v) for (const k of PROJECTILE_KEYS) PROJECTILE_MIXERS[k](pr[k] as never, mix, mixStr)
   },
   training: (v, mix) => mix(v ? 1 : 0),
   lastHit: (v, mix, mixStr) => {

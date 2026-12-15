@@ -50,7 +50,7 @@ test('changing any player field changes the checksum', () => {
 })
 test('checksum covers the projectile count and every projectile field', () => {
   const g = createGame(['tester','tester'], 3, 1)
-  g.projectiles.push({ owner: 0, kind: 0, x: 100, y: -200, vx: 300, vy: 0, facing: 1, life: 30 }); const base = checksum(g)
+  g.projectiles.push({ owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, x: 100, y: -200, vx: 300, vy: 0, facing: 1, life: 30 }); const base = checksum(g)
   for (const k of Object.keys(g.projectiles[0]) as (keyof Projectile)[]) {
     const c = cloneState(g); const pr = c.projectiles[0] as unknown as Record<string, number>
     pr[k] = k === 'facing' ? -pr[k] : pr[k] + 1
