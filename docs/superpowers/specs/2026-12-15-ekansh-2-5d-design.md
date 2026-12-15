@@ -70,6 +70,42 @@ The owner approved: three.js; generic boxes for Prem and Marco; Gecko and Bruise
 deferred; the work split into three parts in this order: **1 sim rules → 2 Ekansh data → 3 the
 2.5D look**, each with its own plan and owner review.
 
+## Online readiness (rollback, not built here)
+
+Online play is already decided in `2026-12-08-platform-fighter-design.md`:
+- up to 4 players over a WebRTC mesh
+- a Firebase lobby with room codes
+- hosting on GitHub Pages
+- delay-based lockstep first, then rollback
+
+Nothing online is built in this work, but every part must keep that path open:
+
+- **Inputs are the only thing sent.** Every new rule reads player intent only through `FrameInput`
+  (buttons + stick). No new input source, no wall clock, no `Math.random`, and no floats in the
+  sim. Held moves, charge and thrust steering read the same bits peers exchange.
+- **State is small, plain and fully hashed.** Every new field (`hitlag`, `shieldstun`,
+  `storedCharge`, `thrustAngle`, projectile `power`/`age`/`dmgScale`, `events`, ...) goes in the
+  checksum mixers. Desync detection compares checksums.
+- **The sim is fast enough to re-simulate.** Rollback replays up to ~8 frames inside one rendered
+  frame. A benchmark test keeps one 4-player `step` under 0.5 ms on the dev machine. If
+  `cloneState` (JSON) turns out to be the cost, a structured clone is a later swap with the same
+  contract.
+- **The renderer is rollback-safe.**
+  - It draws only from the newest `GameState` and its own visual memory.
+  - Effects started from `events` are keyed by `(frame, kind, attacker, target)`, so a re-simulated
+    frame never spawns a duplicate spark, pillar or shake.
+  - A state that jumps back a few frames just re-poses fighters (poses are a pure function of
+    state).
+  - Effects whose events vanish after a rollback fade out instead of popping.
+- **The static site stays light.**
+  - Everything is procedural: no model or texture downloads.
+  - three.js is tree-shaken.
+  - One self-hosted font.
+  - The build stays a static `dist/` that GitHub Pages serves under any subpath.
+- **There is no local-only coupling.** The renderer and HUD take the list of players from state,
+  not from "P1 is the keyboard". So a later lobby can seat any player at any keyboard, and the
+  2–4 player cards and camera already handle four fighters.
+
 ---
 
 ## Part 1 — Sim rules
