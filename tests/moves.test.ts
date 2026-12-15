@@ -10,12 +10,12 @@ import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type PlayerState } from '../src/sim/types'
 
-const def = CHARACTERS.bruiser
+const def = CHARACTERS.tester
 const inp = (buttons = 0, sx = 0, sy = 0): FrameInput => ({ buttons, sx, sy })
 const total = (id: string) => { const m = def.moves[id]; return m.startup + m.active + m.endlag }
 
 function player(grounded = true): PlayerState {
-  const p = createGame(['bruiser', 'bruiser'], 3, 1).players[0]
+  const p = createGame(['tester', 'tester'], 3, 1).players[0]
   p.x = 0; p.y = 0; p.facing = 1
   p.grounded = grounded; p.onPlatform = grounded ? 0 : -1
   p.status = grounded ? 'idle' : 'fall'
@@ -279,7 +279,7 @@ test('up special is once per airtime: re-armed by landing, ledge grab and respaw
   expect(r.grounded).toBe(false); expect(r.upSpecialUsed).toBe(1)
 
   // Ledge grab.
-  const g = createGame(['bruiser', 'bruiser'], 3, 1)
+  const g = createGame(['tester', 'tester'], 3, 1)
   const main = MAIN_STAGE.platforms[0]
   const l = g.players[0]
   l.x = main.x1 - (def.stats.width >> 1) - f(10); l.y = main.y + def.stats.height - f(10)
@@ -288,13 +288,13 @@ test('up special is once per airtime: re-armed by landing, ledge grab and respaw
   expect(l.status).toBe('ledge'); expect(l.upSpecialUsed).toBe(0)
 
   // Respawn after a KO.
-  const k = createGame(['bruiser', 'bruiser'], 3, 1)
+  const k = createGame(['tester', 'tester'], 3, 1)
   const ko = k.players[0]; ko.x = MAIN_STAGE.blast.right + 1; ko.upSpecialUsed = 1
   checkKOs(k, MAIN_STAGE)
   expect(ko.stocks).toBe(2); expect(ko.upSpecialUsed).toBe(0)
 
   // Being hit does not re-arm it.
-  const h = createGame(['bruiser', 'bruiser'], 3, 1)
+  const h = createGame(['tester', 'tester'], 3, 1)
   const [a, t] = h.players
   a.x = 0; t.x = f(26)
   for (const q of h.players) { q.y = 0; q.grounded = true; q.onPlatform = 0; q.status = 'idle' }

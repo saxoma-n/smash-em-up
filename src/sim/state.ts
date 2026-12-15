@@ -1,13 +1,15 @@
-import { CHARACTERS } from '../characters'
+import { CHARACTERS, type CharacterDef } from '../characters'
 import { createRng } from './rng'
 import { MAIN_STAGE } from './stage'
 import type { GameState, LastHit, PlayerState, Projectile } from './types'
 
-export function createGame(charIds: string[], stocks: number, seed: number, opts: { training?: boolean } = {}): GameState {
+export function createGame(charIds: string[], stocks: number, seed: number,
+  opts: { training?: boolean; defs?: Record<string, CharacterDef> } = {}): GameState {
+  const defs = opts.defs ?? CHARACTERS
   if (charIds.length < 2 || charIds.length > 4) throw new Error(`createGame needs 2 to 4 players, got ${charIds.length}`)
   const spawns = MAIN_STAGE.spawns
   const players: PlayerState[] = charIds.map((charId, i) => {
-    const def = CHARACTERS[charId]
+    const def = defs[charId]
     if (!def) throw new Error(`createGame: unknown character ${charId}`)
     const sp = spawns[i]
     return {
@@ -22,9 +24,9 @@ export function createGame(charIds: string[], stocks: number, seed: number, opts
 
 // Training: puts every player but P1 back as createGame would make it (same characters and stocks),
 // and clears projectiles and lastHit. Pure: P1, frame, rng and training carry over unchanged.
-export function resetDummy(s: GameState): GameState {
+export function resetDummy(s: GameState, defs: Record<string, CharacterDef> = CHARACTERS): GameState {
   const r = cloneState(s)
-  const fresh = createGame(s.players.map(p => p.charId), s.players[0].stocks, 0, { training: s.training })
+  const fresh = createGame(s.players.map(p => p.charId), s.players[0].stocks, 0, { training: s.training, defs })
   r.players = r.players.map((p, i) => (i === 0 ? p : fresh.players[i]))
   r.projectiles = []
   r.lastHit = null

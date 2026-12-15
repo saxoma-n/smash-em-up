@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { BRUISER } from '../src/characters/bruiser'
+import { TESTER as BRUISER } from './fixtures/tester'
 import { validateCharacters } from '../src/characters'
 import type { CharacterDef, MoveDef } from '../src/characters/types'
 import { hitKey, resolveHits } from '../src/sim/combat'
@@ -31,11 +31,11 @@ const MOVER: CharacterDef = {
     },
   },
 }
-const DEFS = { bruiser: MOVER }
+const DEFS = { tester: MOVER }
 const st = MOVER.stats
 
 function player(x: number, y: number, grounded: boolean): PlayerState {
-  const p = createGame(['bruiser', 'bruiser'], 3, 1).players[0]
+  const p = createGame(['tester', 'tester'], 3, 1).players[0]
   p.x = x; p.y = y; p.vx = 0; p.vy = 0; p.grounded = grounded; p.onPlatform = grounded ? 0 : -1; p.facing = 1
   return p
 }
@@ -133,7 +133,7 @@ test('landing mid-move with onLand switches to that move at statusFrame 0 with e
 })
 
 test('onLand shockwave can hit a target the airborne part already hit', () => {
-  const g = createGame(['bruiser', 'bruiser'], 3, 1)
+  const g = createGame(['tester', 'tester'], 3, 1)
   const [a, t] = g.players
   Object.assign(a, { x: 0, y: -f(20), vx: 0, vy: 0, grounded: false, onPlatform: -1, facing: 1 })
   Object.assign(t, { x: f(30), y: 0, vx: 0, vy: 0, grounded: true, onPlatform: 0, status: 'idle', invuln: 0 })

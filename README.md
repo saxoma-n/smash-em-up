@@ -13,7 +13,7 @@ npm run build    # type-check + production build into dist/
 
 ## Controls
 
-The page opens in **training mode**: P1 plays Gecko on the keyboard against a Bruiser dummy that stands still. KOs cost no stocks, and the HUD shows the last hit's move and damage. The full controls and move list are printed under the game.
+The page opens in **training mode**: P1 plays Ekansh on the keyboard against a Marco dummy that stands still (pick either fighter in the corner). KOs cost no stocks, and the HUD shows the last hit's move and damage. The full controls and move list are printed under the game.
 
 Training keys: `R` resets the dummy, `T` toggles the dummy's shield, `F3` shows hitboxes.
 

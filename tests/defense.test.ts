@@ -9,7 +9,7 @@ import { MAIN_STAGE } from '../src/sim/stage'
 import { checksum, cloneState, createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type GameState, type PlayerState } from '../src/sim/types'
 
-const def = CHARACTERS.bruiser
+const def = CHARACTERS.tester
 const st = def.stats
 const f = toFixed
 const inp = (buttons = 0, sx = 0, sy = 0): FrameInput => ({ buttons, sx, sy })
@@ -17,7 +17,7 @@ const SHIELD = inp(BTN.SHIELD)
 
 // Two grounded, idle players on the main platform: p0 at x0 facing right, p1 at x1 facing left.
 function duel(x0 = 0, x1 = f(26)): GameState {
-  const g = createGame(['bruiser', 'bruiser'], 3, 1)
+  const g = createGame(['tester', 'tester'], 3, 1)
   g.players.forEach((p, i) => {
     p.x = i === 0 ? x0 : x1; p.y = 0
     p.grounded = true; p.onPlatform = 0; p.jumpsLeft = st.maxJumps; p.status = 'idle'
@@ -244,7 +244,7 @@ test('defense output is integer, deterministic and survives a JSON round trip', 
 
 test('two same-frame hits on a shield: total cost, a break does not let the second hit launch', () => {
   for (const order of [[0, 1, 2], [2, 1, 0]]) {
-    const g = createGame(['bruiser', 'bruiser', 'bruiser'], 3, 1)
+    const g = createGame(['tester', 'tester', 'tester'], 3, 1)
     const xs = [f(-26), 0, f(26)]
     g.players.forEach((p, i) => {
       p.x = xs[i]; p.y = 0; p.grounded = true; p.onPlatform = 0; p.status = 'idle'; p.facing = i === 2 ? -1 : 1

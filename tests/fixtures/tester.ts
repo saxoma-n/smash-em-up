@@ -1,12 +1,12 @@
-import { hb } from './build'
-import type { CharacterDef } from './types'
+import { hb } from '../../src/characters/build'
+import type { CharacterDef } from '../../src/characters/types'
 
 // Original mid-weight archetype. Numbers are benchmarked against typical mid-weight frame data
 // (full hop ~40 frames, run ~2 px/frame), not copied from any specific character.
 // Full hop: 20 frames up, apex = 20*3680 - 184*210 = 34960 (~137 px, ~2.85 heights), ~40 frames airborne.
-export const BRUISER: CharacterDef = {
-  id: 'bruiser',
-  name: 'Bruiser',
+export const TESTER: CharacterDef = {
+  id: 'tester',
+  name: 'Tester',
   color: '#d9643a',
   stats: {
     runSpeed: 512, // 2.0 px/f

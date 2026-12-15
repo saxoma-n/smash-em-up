@@ -12,7 +12,7 @@ const inView = (c: { scale: number; offX: number; offY: number }, x: number, y: 
 }
 
 test('follow camera: frames the stage much closer than the whole blast zone', () => {
-  const s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
+  const s = createGame(['shooter', 'tester'], 1, 1, { training: true })
   const c = viewCamera(focusView(MAIN_STAGE, s), 1280, 720)
   const b = MAIN_STAGE.blast
   const fitAll = Math.min(1280 / toPx(b.right - b.left), 720 / toPx(b.bottom - b.top))
@@ -23,7 +23,7 @@ test('follow camera: frames the stage much closer than the whole blast zone', ()
 })
 
 test('follow camera: zooms out to keep a launched fighter in view, never past the blast zone', () => {
-  const s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
+  const s = createGame(['shooter', 'tester'], 1, 1, { training: true })
   const near = focusView(MAIN_STAGE, s)
   s.players[1].x = MAIN_STAGE.blast.right - 256 * 20
   s.players[1].y = MAIN_STAGE.blast.top + 256 * 60
@@ -39,7 +39,7 @@ test('follow camera: zooms out to keep a launched fighter in view, never past th
 })
 
 test('follow camera ignores players waiting to respawn or out of the match', () => {
-  const s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
+  const s = createGame(['shooter', 'tester'], 1, 1, { training: true })
   s.players[1].respawn = 30
   const base = focusView(MAIN_STAGE, s)
   s.players[1].x = MAIN_STAGE.blast.right - 256 * 20 // wherever it is parked, it does not move the camera

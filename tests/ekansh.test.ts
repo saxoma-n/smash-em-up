@@ -23,8 +23,8 @@ test('every ekansh smash out-damages (in total) every tilt and jab; hitboxes sit
   }
 })
 
-test('zoner kit: slower runner than gecko, multi-hit fsmash and uair, mine lingers and launches up, uspecial deals no damage', () => {
-  expect(P.stats.runSpeed).toBeLessThan(CHARACTERS.gecko.stats.runSpeed)
+test('zoner kit: slower runner than prem, multi-hit fsmash and uair, mine lingers and launches up, uspecial deals no damage', () => {
+  expect(P.stats.runSpeed).toBeLessThan(CHARACTERS.prem.stats.runSpeed)
   expect(new Set(P.moves.fsmash.hitboxes.map(h => h.group)).size).toBeGreaterThanOrEqual(4)
   expect(new Set(P.moves.uair.hitboxes.map(h => h.group)).size).toBeGreaterThanOrEqual(3)
   const mine = P.projectiles![P.moves.dspecial.spawn!.kind]
@@ -36,7 +36,7 @@ test('zoner kit: slower runner than gecko, multi-hit fsmash and uair, mine linge
 })
 
 test('neutral special from a standstill fires the spark projectile', () => {
-  let s = createGame(['ekansh', 'bruiser'], 3, 7)
+  let s = createGame(['ekansh', 'tester'], 3, 7)
   for (let i = 0; i < 60; i++) s = step(s, [NEUTRAL, NEUTRAL], [NEUTRAL, NEUTRAL], MAIN_STAGE) // land
   const sp: FrameInput = { buttons: BTN.SPECIAL, sx: 0, sy: 0 }
   let fired = false
@@ -47,8 +47,8 @@ test('neutral special from a standstill fires the spark projectile', () => {
   expect(fired).toBe(true)
 })
 
-test('ekansh vs bruiser survives 3000 frames of mashed inputs', () => {
-  let s = createGame(['ekansh', 'bruiser'], 3, 7)
+test('ekansh vs tester survives 3000 frames of mashed inputs', () => {
+  let s = createGame(['ekansh', 'tester'], 3, 7)
   let prev: FrameInput[] = [NEUTRAL, NEUTRAL]
   const btns = [BTN.ATTACK, BTN.SPECIAL, BTN.JUMP, 0]
   for (let i = 0; i < 3000; i++) {

@@ -6,12 +6,12 @@ import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type PlayerState } from '../src/sim/types'
 
-const def = CHARACTERS.bruiser
+const def = CHARACTERS.tester
 const st = def.stats
 const inp = (buttons = 0, sx = 0, sy = 0): FrameInput => ({ buttons, sx, sy })
 
 function airborne(x = 0, y = toFixed(-50)): PlayerState {
-  const p = createGame(['bruiser', 'bruiser'], 3, 1).players[0]
+  const p = createGame(['tester', 'tester'], 3, 1).players[0]
   p.x = x; p.y = y
   return p
 }
@@ -28,7 +28,7 @@ function run(p: PlayerState, input: FrameInput, n: number, prev: FrameInput = in
 function press(p: PlayerState, buttons: number) { applyMovement(p, inp(buttons), NEUTRAL, def, MAIN_STAGE) }
 
 test('bruiser is registered with sane integer stats', () => {
-  expect(def.id).toBe('bruiser')
+  expect(def.id).toBe('tester')
   for (const v of Object.values(st)) expect(Number.isInteger(v)).toBe(true)
   expect(st.maxJumps).toBe(2)
 })
@@ -49,7 +49,7 @@ test('grounded player stays on main platform', () => {
 })
 
 test('spawned airborne player lands on the platform below it and gains its jumps', () => {
-  const p = createGame(['bruiser', 'bruiser'], 3, 1).players[0] // spawn x -180 px is above soft platform 1
+  const p = createGame(['tester', 'tester'], 3, 1).players[0] // spawn x -180 px is above soft platform 1
   expect(p.jumpsLeft).toBe(0)
   run(p, NEUTRAL, 120)
   expect(p.grounded).toBe(true); expect(p.onPlatform).toBe(1); expect(p.y).toBe(MAIN_STAGE.platforms[1].y)

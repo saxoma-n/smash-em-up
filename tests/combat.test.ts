@@ -8,7 +8,7 @@ import { MAIN_STAGE } from '../src/sim/stage'
 import { checksum, cloneState, createGame } from '../src/sim/state'
 import { NEUTRAL, type GameState, type PlayerState } from '../src/sim/types'
 
-const def = CHARACTERS.bruiser
+const def = CHARACTERS.tester
 const jab = def.moves.jab
 const jabBox = jab.hitboxes[0]
 const f = toFixed
@@ -19,7 +19,7 @@ function hb(over: Partial<HitboxDef> = {}): HitboxDef {
 
 // Two grounded players on the main platform; p0 at x0 facing right, p1 at x1 facing left.
 function duel(x0 = 0, x1 = f(26), n = 2): GameState {
-  const g = createGame(Array(n).fill('bruiser'), 3, 1)
+  const g = createGame(Array(n).fill('tester'), 3, 1)
   g.players.forEach((p, i) => {
     p.x = i === 0 ? x0 : i === 1 ? x1 : f(-250) + i * f(10); p.y = 0
     p.grounded = true; p.onPlatform = 0; p.jumpsLeft = 2; p.status = 'idle'
@@ -325,7 +325,7 @@ test('launch velocities never produce -0 (JSON round trip stays equal)', () => {
   const [a, t] = g.players
   a.facing = -1
   a.status = 'attack'; a.moveId = 'test90'; a.statusFrame = 0
-  const defs = { bruiser: { ...def, moves: { ...def.moves, test90: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 90 })] } } } }
+  const defs = { tester: { ...def, moves: { ...def.moves, test90: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 90 })] } } } }
   resolveHits(g, defs)
   expect(t.status).toBe('hitstun')
   expect(Object.is(t.vx, 0)).toBe(true)
@@ -335,7 +335,7 @@ test('launch velocities never produce -0 (JSON round trip stays equal)', () => {
   const g2 = duel()
   const [a2, t2] = g2.players
   a2.status = 'attack'; a2.moveId = 'test0'; a2.statusFrame = 0
-  const defs2 = { bruiser: { ...def, moves: { ...def.moves, test0: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 0 })] } } } }
+  const defs2 = { tester: { ...def, moves: { ...def.moves, test0: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 0 })] } } } }
   resolveHits(g2, defs2)
   expect(t2.status).toBe('hitstun')
   expect(Object.is(t2.vy, 0)).toBe(true)
@@ -346,7 +346,7 @@ test('launch velocities never produce -0 (JSON round trip stays equal)', () => {
 const mbox = (group: number, from: number, to = from, damage = 2) =>
   hb({ w: f(80), h: f(80), damage, group, activeFrom: from, activeTo: to })
 function withMulti(hitboxes: HitboxDef[]): Record<string, typeof def> {
-  return { bruiser: { ...def, moves: { ...def.moves, multi: { startup: 1, active: 3, endlag: 2, hitboxes } } } }
+  return { tester: { ...def, moves: { ...def.moves, multi: { startup: 1, active: 3, endlag: 2, hitboxes } } } }
 }
 // Runs `frames` frames of 'multi' (resolve, re-pin the target, advance), starting the move first.
 function runMulti(g: GameState, defs: Record<string, typeof def>, frames: number) {
@@ -355,7 +355,7 @@ function runMulti(g: GameState, defs: Record<string, typeof def>, frames: number
   for (let i = 0; i < frames; i++) {
     resolveHits(g, defs)
     t.x = f(26); t.y = 0; t.vx = 0; t.vy = 0
-    advanceMove(a, defs.bruiser)
+    advanceMove(a, defs.tester)
   }
 }
 

@@ -34,7 +34,7 @@ const pressed = (input: FrameInput, prev: FrameInput, btn: number) =>
   (input.buttons & btn) !== 0 && (prev.buttons & btn) === 0
 
 // Moves tried in order when a character lacks the selected id (first present wins, else none).
-// They keep bruiser, which has only jab/ftilt/utilt/dtilt/smash/nair/fair/special, unchanged.
+// They keep characters with only jab/ftilt/utilt/dtilt/smash/nair/fair/special working.
 const FALLBACKS: Record<string, string[]> = {
   fsmash: ['smash', 'ftilt'], usmash: ['utilt'], dsmash: ['dtilt'], dashattack: ['ftilt'],
   bair: ['nair'], uair: ['nair'], dair: ['nair'],

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { BRUISER } from '../src/characters/bruiser'
+import { TESTER as BRUISER } from './fixtures/tester'
 import { validateCharacters } from '../src/characters'
 import type { CharacterDef } from '../src/characters/types'
 import { checkKOs, resolveHits } from '../src/sim/combat'
@@ -19,13 +19,13 @@ const SHOOTER: CharacterDef = {
   moves: { ...BRUISER.moves, special: { ...BRUISER.moves.special, hitboxes: [], spawn: { frame: 3, kind: 0, x: f(20), y: 0 } } },
   projectiles: [shot, { ...shot, gravity: f(1) }],
 }
-const DEFS = { bruiser: SHOOTER }
+const DEFS = { tester: SHOOTER }
 const st = SHOOTER.stats
 const h = st.height
 
 // n grounded idle players on the main platform at the given x positions, facing right.
 function field(xs: number[]): GameState {
-  const g = createGame(xs.map(() => 'bruiser'), 3, 1)
+  const g = createGame(xs.map(() => 'tester'), 3, 1)
   g.players.forEach((p, i) => { p.x = xs[i]; p.y = 0; p.grounded = true; p.onPlatform = 0; p.jumpsLeft = 2; p.status = 'idle'; p.facing = 1 })
   return g
 }
@@ -150,8 +150,8 @@ test('through step: a fired projectile hits a target 100 px away', () => {
 })
 
 test('validateCharacters throws when spawn.kind does not index projectiles', () => {
-  expect(() => validateCharacters({ bruiser: SHOOTER })).not.toThrow()
-  expect(() => validateCharacters({ bruiser: { ...SHOOTER, projectiles: undefined } })).toThrow(/spawn.kind/)
+  expect(() => validateCharacters({ tester: SHOOTER })).not.toThrow()
+  expect(() => validateCharacters({ tester: { ...SHOOTER, projectiles: undefined } })).toThrow(/spawn.kind/)
   const bad = { ...SHOOTER, moves: { ...SHOOTER.moves, special: { ...SHOOTER.moves.special, spawn: { frame: 3, kind: 2, x: 0, y: 0 } } } }
-  expect(() => validateCharacters({ bruiser: bad })).toThrow(/spawn.kind/)
+  expect(() => validateCharacters({ tester: bad })).toThrow(/spawn.kind/)
 })

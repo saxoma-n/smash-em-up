@@ -12,7 +12,7 @@ const inp = (buttons = 0): FrameInput => ({ buttons, sx: 0, sy: 0 })
 
 // P1 (gecko) and the dummy (bruiser) standing 20 px apart on the main platform, facing each other.
 function closeUp(training = true): GameState {
-  const s = createGame(['gecko', 'bruiser'], 1, 1, { training })
+  const s = createGame(['shooter', 'tester'], 1, 1, { training })
   const [p, t] = s.players
   for (const [q, x, facing] of [[p, -10, 1], [t, 10, -1]] as const) {
     q.x = f(x); q.y = 0; q.vx = 0; q.vy = 0; q.grounded = true; q.onPlatform = 0; q.status = 'idle'; q.facing = facing; q.jumpsLeft = 2
@@ -21,7 +21,7 @@ function closeUp(training = true): GameState {
 }
 
 test('training: KO never costs a stock, the player respawns at its spawn, the match never ends', () => {
-  let s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
+  let s = createGame(['shooter', 'tester'], 1, 1, { training: true })
   for (let k = 0; k < 3; k++) {
     s.players[1].x = MAIN_STAGE.blast.right + f(10)
     s.players[1].respawn = 0
@@ -34,21 +34,21 @@ test('training: KO never costs a stock, the player respawns at its spawn, the ma
     expect(s.winner).toBeNull()
   }
   // versus with the same setup ends the match
-  let v = createGame(['gecko', 'bruiser'], 1, 1)
+  let v = createGame(['shooter', 'tester'], 1, 1)
   v.players[1].x = MAIN_STAGE.blast.right + f(10)
   v = step(v, N2, N2)
   expect(v.over).toBe(true)
 })
 
 test('createGame defaults to versus: training false, lastHit null', () => {
-  const s = createGame(['gecko', 'bruiser'], 3, 1)
+  const s = createGame(['shooter', 'tester'], 3, 1)
   expect(s.training).toBe(false)
   expect(s.lastHit).toBeNull()
-  expect(createGame(['gecko', 'bruiser'], 3, 1, { training: true }).training).toBe(true)
+  expect(createGame(['shooter', 'tester'], 3, 1, { training: true }).training).toBe(true)
 })
 
 test('lastHit records attacker, target, move and damage of the latest unshielded hit; projectile hits use ProjectileDef.move', () => {
-  const jabBox = CHARACTERS.gecko.moves.jab.hitboxes[0]
+  const jabBox = CHARACTERS.shooter.moves.jab.hitboxes[0]
   let s = closeUp()
   s = step(s, [inp(BTN.ATTACK), NEUTRAL], N2)
   for (let i = 0; i < 6 && s.lastHit === null; i++) s = step(s, N2, N2)
@@ -62,7 +62,7 @@ test('lastHit records attacker, target, move and damage of the latest unshielded
   s = step(s, [inp(BTN.ATTACK), shieldHeld], [NEUTRAL, shieldHeld])
   for (let i = 0; i < 6; i++) s = step(s, [NEUTRAL, shieldHeld], [NEUTRAL, shieldHeld])
   expect(s.players[1].percent).toBe(0)
-  expect(s.players[1].shield).toBeLessThan(CHARACTERS.bruiser.stats.shieldMax) // it really was hit, on shield
+  expect(s.players[1].shield).toBeLessThan(CHARACTERS.tester.stats.shieldMax) // it really was hit, on shield
   expect(s.lastHit).toEqual(before)
 
   // projectile hit: move is ProjectileDef.move
@@ -70,7 +70,7 @@ test('lastHit records attacker, target, move and damage of the latest unshielded
   s.players[1].x = f(140)
   s = step(s, [inp(BTN.SPECIAL), NEUTRAL], N2)
   for (let i = 0; i < 100 && s.lastHit === null; i++) s = step(s, N2, N2)
-  const pd = CHARACTERS.gecko.projectiles![0]
+  const pd = CHARACTERS.shooter.projectiles![0]
   expect(s.lastHit).toEqual({ attacker: 0, target: 1, move: pd.move, damage: pd.damage })
 })
 
@@ -92,7 +92,7 @@ test('resetDummy clears projectiles and lastHit; dummy equals a fresh dummy; P1,
   const r = resetDummy(s)
   expect(r.projectiles).toEqual([])
   expect(r.lastHit).toBeNull()
-  expect(r.players[1]).toEqual(createGame(['gecko', 'bruiser'], 1, 0, { training: true }).players[1])
+  expect(r.players[1]).toEqual(createGame(['shooter', 'tester'], 1, 0, { training: true }).players[1])
   expect(r.players[0]).toEqual(s.players[0])
   expect(r.frame).toBe(s.frame)
   expect(r.rng).toEqual(s.rng)
@@ -105,7 +105,7 @@ test('resetDummy clears projectiles and lastHit; dummy equals a fresh dummy; P1,
 })
 
 test('checksum covers training and every lastHit field', () => {
-  const s = createGame(['gecko', 'bruiser'], 3, 1)
+  const s = createGame(['shooter', 'tester'], 3, 1)
   s.lastHit = { attacker: 0, target: 1, move: 'jab', damage: 2 }
   const base = checksum(s)
   const muts: ((g: GameState) => void)[] = [
