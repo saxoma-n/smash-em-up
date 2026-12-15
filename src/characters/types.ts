@@ -30,7 +30,7 @@ export interface HitboxDef {
   y: number
   w: number
   h: number
-  damage: number // whole percent added to the target
+  damage: number // tenths of a percent added to the target (17 = 1.7%)
   baseKb: number // launch speed at 0% (fixed-point px/frame, weight 100)
   kbGrowth: number // extra launch speed per 100% target damage (fixed-point px/frame, weight 100)
   angle: number // launch angle in degrees, facing right; 0 = forward, 90 = straight up

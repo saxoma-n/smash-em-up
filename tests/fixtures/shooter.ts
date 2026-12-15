@@ -114,6 +114,6 @@ export const SHOOTER: CharacterDef = {
   },
   projectiles: [
     // Arcing glob: ~4.5 px/f forward, tossed up, falls back under light gravity.
-    { move: 'nspecial', w: f(14), h: f(14), vx: f(4.5), vy: f(-2.5), gravity: f(0.12), life: 80, damage: 7, baseKb: f(2.5), kbGrowth: f(3), angle: 40, hitstun: 12 },
+    { move: 'nspecial', w: f(14), h: f(14), vx: f(4.5), vy: f(-2.5), gravity: f(0.12), life: 80, damage: 70, baseKb: f(2.5), kbGrowth: f(3), angle: 40, hitstun: 12 },
   ],
 }

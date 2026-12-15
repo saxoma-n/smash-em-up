@@ -36,9 +36,9 @@ function jabActive(p: PlayerState) {
 test('knockback increases with percent, decreases with weight, never below baseKb', () => {
   const h = hb()
   expect(knockback(0, 100, h)).toBe(h.baseKb)
-  expect(knockback(100, 100, h)).toBe(h.baseKb + h.kbGrowth) // kbGrowth is per 100%, weight 100
+  expect(knockback(1000, 100, h)).toBe(h.baseKb + h.kbGrowth) // kbGrowth is per 100% (1000 tenths), weight 100
   let last = -1
-  for (let pct = 0; pct <= 300; pct += 7) {
+  for (let pct = 0; pct <= 3000; pct += 70) {
     const k = knockback(pct, 100, h)
     expect(Number.isInteger(k)).toBe(true)
     expect(k).toBeGreaterThanOrEqual(last)
@@ -395,4 +395,29 @@ test('hit keys never carry into the next move use (multi-hit re-hit across moves
   expect(a.status).not.toBe('attack'); expect(a.hitIds).toEqual([])
   runMulti(g, defs, 4)
   expect(t.percent).toBe(12)
+})
+
+test('hb stores damage in tenths of a percent', async () => {
+  const { hb: build } = await import('../src/characters/build')
+  expect(build(0, 0, 1, 1, 1.7, 0, 0, 0, 0, 0, 0).damage).toBe(17)
+})
+
+test('knockback reads percent in tenths', () => {
+  const h = hb()
+  expect(knockback(1000, 100, h)).toBe(h.baseKb + h.kbGrowth) // 100.0% at weight 100
+})
+
+test('a 2.5% hit adds 25 tenths and costs 640 shield units', () => {
+  const g = duel()
+  const box = hb({ x: f(26), w: f(30), h: f(30), damage: 25 })
+  const defs = { tester: { ...def, moves: { ...def.moves, t: { startup: 0, active: 1, endlag: 0, hitboxes: [box] } } } }
+  startMove(g.players[0], 't', NEUTRAL)
+  resolveHits(g, defs)
+  expect(g.players[1].percent).toBe(25)
+  const s = duel()
+  s.players[1].status = 'shield'
+  const before = s.players[1].shield
+  startMove(s.players[0], 't', NEUTRAL)
+  resolveHits(s, defs)
+  expect(before - s.players[1].shield).toBe(640)
 })

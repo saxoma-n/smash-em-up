@@ -12,7 +12,7 @@ import { step } from '../src/sim/step'
 import { BTN, NEUTRAL, type FrameInput, type GameState, type Projectile } from '../src/sim/types'
 
 const f = toFixed
-const shot = { move: 'special', w: f(10), h: f(10), vx: f(4), vy: 0, gravity: 0, life: 30, damage: 5, baseKb: f(2), kbGrowth: f(2), angle: 30, hitstun: 10 }
+const shot = { move: 'special', w: f(10), h: f(10), vx: f(4), vy: 0, gravity: 0, life: 30, damage: 50, baseKb: f(2), kbGrowth: f(2), angle: 30, hitstun: 10 }
 // Synthetic bruiser whose special fires kind 0 on frame 3. Kind 1 is an arcing copy for the gravity test.
 const SHOOTER: CharacterDef = {
   ...BRUISER,
@@ -86,7 +86,7 @@ test('projectile hit: damage, hitstun, launch along the projectile facing, proje
   const t = s.players[1]
   s.projectiles.push(proj({ x: f(105), facing: -1, vx: -f(4) }))
   resolveHits(s, DEFS)
-  expect(t.percent).toBe(5)
+  expect(t.percent).toBe(50)
   expect(t.status).toBe('hitstun'); expect(t.hitstun).toBeGreaterThanOrEqual(10)
   expect(Math.sign(t.vx)).toBe(-1)
   expect(t.vy).toBeLessThan(0)
@@ -144,7 +144,7 @@ test('through step: a fired projectile hits a target 100 px away', () => {
   }
   const t = s.players[1]
   expect(hitAt).toBeGreaterThan(0)
-  expect(t.percent).toBe(5)
+  expect(t.percent).toBe(50)
   expect(t.vx).toBeGreaterThan(0)
   expect(s.projectiles).toEqual([])
 })

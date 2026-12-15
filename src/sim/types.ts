@@ -28,7 +28,7 @@ export interface PlayerState {
   status: Status
   statusFrame: number
   moveId: string | null
-  percent: number
+  percent: number // tenths of a percent (123 = 12.3%)
   stocks: number
   hitstun: number
   shield: number
@@ -66,4 +66,4 @@ export interface GameState {
 }
 
 // One applied hit. move is the attacker's moveId, or ProjectileDef.move for a projectile hit.
-export interface LastHit { attacker: number; target: number; move: string; damage: number }
+export interface LastHit { attacker: number; target: number; move: string; damage: number } // damage in tenths

@@ -107,11 +107,11 @@ export const EKANSH: CharacterDef = {
   },
   projectiles: [
     // Compile Blast orb: slow, big, strong.
-    { move: 'nspecial', w: f(22), h: f(22), vx: f(3.5), vy: 0, gravity: 0, life: 90, damage: 12, baseKb: f(4), kbGrowth: f(6.5), angle: 38, hitstun: 18 },
+    { move: 'nspecial', w: f(22), h: f(22), vx: f(3.5), vy: 0, gravity: 0, life: 90, damage: 120, baseKb: f(4), kbGrowth: f(6.5), angle: 38, hitstun: 18 },
     // Malware Spike surge: fast, low, light.
-    { move: 'sspecial', w: f(26), h: f(12), vx: f(6.5), vy: 0, gravity: 0, life: 40, damage: 7, baseKb: f(2.5), kbGrowth: f(3), angle: 70, hitstun: 16 },
+    { move: 'sspecial', w: f(26), h: f(12), vx: f(6.5), vy: 0, gravity: 0, life: 40, damage: 70, baseKb: f(2.5), kbGrowth: f(3), angle: 70, hitstun: 16 },
     // Trojan Mine: hangs still for 1.5 s, then expires; launches straight up. Short life + long dspecial
     // endlag keep at most ~3 alive, so mines cannot fill the shared MAX_PROJECTILES cap.
-    { move: 'dspecial', w: f(20), h: f(16), vx: 0, vy: 0, gravity: 0, life: 90, damage: 10, baseKb: f(4.5), kbGrowth: f(5), angle: 90, hitstun: 18 },
+    { move: 'dspecial', w: f(20), h: f(16), vx: 0, vy: 0, gravity: 0, life: 90, damage: 100, baseKb: f(4.5), kbGrowth: f(5), angle: 90, hitstun: 18 },
   ],
 }

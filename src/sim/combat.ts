@@ -22,14 +22,14 @@ import type { GameState, PlayerState } from './types'
 // acts again on the 60th frame after the KO.
 export const RESPAWN_FRAMES = 60
 export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
-export const ARMOR_BREAK = 20 // damage armor absorbs in one move use before it breaks
+export const ARMOR_BREAK = 200 // tenths of a percent: damage armor absorbs in one move use before it breaks
 export const ARMOR_BREAK_STUN = 20 // extra hitstun frames on the hit that breaks armor
 
-// Launch speed (fixed-point px/frame) for a target at `percent` (before this hit's damage).
+// Launch speed (fixed-point px/frame) for a target at `percent` tenths (before this hit's damage).
 // baseKb at 0%, plus kbGrowth per 100% at weight 100; weight divides only the growth term, so
 // heavier fighters fly less at high percent and the result is never below baseKb.
 export function knockback(percent: number, weight: number, hb: HitStats): number {
-  return hb.baseKb + Math.floor((hb.kbGrowth * percent) / weight)
+  return hb.baseKb + Math.floor((hb.kbGrowth * percent) / (weight * 10))
 }
 
 // Hitstun grows with launch strength: the hitbox's base frames plus 1 frame per 0.5 px/frame
@@ -117,7 +117,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     if (shielded) {
       // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of
       // damage, and breaks (60-frame stun, see defense.ts) when it reaches 0.
-      target.shield -= hb.damage * FP
+      target.shield -= Math.floor((hb.damage * FP) / 10)
       if (target.shield <= 0) breakShield(target)
       continue
     }

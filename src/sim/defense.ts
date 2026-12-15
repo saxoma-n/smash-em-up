@@ -14,7 +14,7 @@ import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 //   meaning to physics, so for UP the same jump is applied here.
 //
 // Shield units: p.shield is fixed-point shield HP (256 = 1 HP). A shielded hit costs
-// damage * 256, i.e. one shield HP per percent the hit would have dealt.
+// floor(damage * 256 / 10) (damage is in tenths), i.e. one shield HP per percent the hit would have dealt.
 
 export const SHIELD_DRAIN = 40 // shield lost per frame while held (~0.16 HP/frame)
 export const SHIELD_REGEN = 20 // shield regained per frame while not shielding (~0.08 HP/frame)

@@ -92,21 +92,21 @@ test('projectiles are drawn at their position; F3 overlay outlines their hitbox'
 
 test('training HUD: both percents, last hit name and damage, no stock icons, no banner', () => {
   const s = createGame(['shooter', 'tester'], 1, 1, { training: true })
-  s.players[1].percent = 16
-  s.lastHit = { attacker: 0, target: 1, move: 'fsmash', damage: 16 }
+  s.players[1].percent = 160
+  s.lastHit = { attacker: 0, target: 1, move: 'fsmash', damage: 160 }
   const stockIcon = (c: string) => c.startsWith('fillRect')
   const { ctx, calls } = fakeCtx()
   drawHud(ctx, s)
-  expect(calls.some(c => c.includes('Last hit: forward smash 16%'))).toBe(true)
-  expect(calls.some(c => c.startsWith('fillText(0%'))).toBe(true)
-  expect(calls.some(c => c.startsWith('fillText(16%'))).toBe(true)
+  expect(calls.some(c => c.includes('Last hit: forward smash 16.0%'))).toBe(true)
+  expect(calls.some(c => c.startsWith('fillText(0.0%'))).toBe(true)
+  expect(calls.some(c => c.startsWith('fillText(16.0%'))).toBe(true)
   expect(calls.filter(stockIcon)).toEqual([])
   expect(calls.some(c => c.includes('wins') || c.includes('Draw'))).toBe(false)
 
   const none = fakeCtx(); drawHud(none.ctx, { ...s, lastHit: null })
   expect(none.calls.some(c => c.includes('Last hit: -'))).toBe(true)
-  const raw = fakeCtx(); drawHud(raw.ctx, { ...s, lastHit: { attacker: 0, target: 1, move: 'mystery', damage: 3 } })
-  expect(raw.calls.some(c => c.includes('Last hit: mystery 3%'))).toBe(true)
+  const raw = fakeCtx(); drawHud(raw.ctx, { ...s, lastHit: { attacker: 0, target: 1, move: 'mystery', damage: 30 } })
+  expect(raw.calls.some(c => c.includes('Last hit: mystery 3.0%'))).toBe(true)
   // versus keeps stock icons and shows no last-hit line
   const vs = fakeCtx(); drawHud(vs.ctx, { ...s, training: false })
   expect(vs.calls.filter(stockIcon).length).toBe(2)

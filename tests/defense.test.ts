@@ -82,7 +82,7 @@ test('shield blocks knockback but loses shield equal to damage', () => {
   const before = t.shield
   jabActive(a); resolveHits(g, CHARACTERS)
   const dmg = def.moves.jab.hitboxes[0].damage
-  expect(t.shield).toBe(before - dmg * FP)
+  expect(t.shield).toBe(before - Math.floor((dmg * FP) / 10)) // damage in tenths
   expect(t.percent).toBe(0); expect(t.vx).toBe(0); expect(t.vy).toBe(0); expect(t.hitstun).toBe(0)
   expect(t.status).toBe('shield'); expect(t.grounded).toBe(true)
 })

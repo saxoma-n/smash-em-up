@@ -131,8 +131,8 @@ export const MARCO: CharacterDef = {
   },
   projectiles: [
     // Meatball: heavy and slow, nearly straight.
-    { move: 'nspecial', w: f(24), h: f(24), vx: f(2.2), vy: 0, gravity: f(0.04), life: 100, damage: 12, baseKb: f(4), kbGrowth: f(6), angle: 35, hitstun: 18 },
+    { move: 'nspecial', w: f(24), h: f(24), vx: f(2.2), vy: 0, gravity: f(0.04), life: 100, damage: 120, baseKb: f(4), kbGrowth: f(6), angle: 35, hitstun: 18 },
     // Chef's hat: quick and short-lived.
-    { move: 'sspecial', w: f(28), h: f(20), vx: f(5.5), vy: 0, gravity: 0, life: 26, damage: 11, baseKb: f(4), kbGrowth: f(6), angle: 35, hitstun: 16 },
+    { move: 'sspecial', w: f(28), h: f(20), vx: f(5.5), vy: 0, gravity: 0, life: 26, damage: 110, baseKb: f(4), kbGrowth: f(6), angle: 35, hitstun: 16 },
   ],
 }
