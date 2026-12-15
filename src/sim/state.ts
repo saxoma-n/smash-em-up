@@ -88,6 +88,8 @@ const PROJECTILE_MIXERS: { [K in keyof Projectile]-?: (v: Projectile[K], mix: Mi
   life: (v, mix) => mix(v),
   dmgScale: (v, mix) => mix(v),
   reflected: (v, mix) => mix(v),
+  power: (v, mix) => mix(v),
+  age: (v, mix) => mix(v),
 }
 const PROJECTILE_KEYS = Object.keys(PROJECTILE_MIXERS) as (keyof Projectile)[]
 

@@ -54,6 +54,10 @@ export interface ProjectileDef extends HitStats {
   vy: number
   gravity: number
   life: number
+  // Fully charged size, speed and hit stats; an instance lerps base -> full by its power (0..256).
+  full?: { w: number; h: number; vx: number; damage: number; baseKb: number; kbGrowth: number }
+  decay?: { after: number; damage: number } // damage becomes decay.damage once it has flown more than `after` frames
+  homing?: { accel: number; maxVy: number } // vy steers toward the nearest opponent's body centre (FP per frame)
 }
 
 // One motion keyframe, active from statusFrame `frame` until the next key. vx/vy are fixed-point

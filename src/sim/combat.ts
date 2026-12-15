@@ -2,7 +2,7 @@ import type { CharacterDef, HitStats } from '../characters/types'
 import { breakShield } from './defense'
 import { FP, fmul } from './fixed'
 import { activeHitboxes, CHARGE_MAX } from './moves'
-import { projectileDef } from './projectiles'
+import { projectileDef, projectileStats } from './projectiles'
 import type { Stage } from './stage'
 import { cosFP, sinFP } from './trig'
 import type { GameState, PlayerState } from './types'
@@ -126,14 +126,14 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
   }
   const spent = new Set<number>() // indexes of projectiles that hit something this frame
   state.projectiles.forEach((pr, i) => {
-    const base = projectileDef(state, pr, defs)
-    const pd = pr.dmgScale === FP ? base : { ...base, damage: fmul(base.damage, pr.dmgScale) }
+    const def = projectileDef(state, pr, defs)
+    const pd = projectileStats(def, pr)
     for (const target of state.players) {
       if (target.id === pr.owner || outOfPlay(target) || target.invuln > 0) continue
       const ts = defs[target.charId].stats
       const tcy = target.y - (ts.height >> 1)
       if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, tcy, ts.width, ts.height)) continue
-      hits.push({ attacker: pr.owner, move: pd.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield',
+      hits.push({ attacker: pr.owner, move: def.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield',
         ex: overlapCentre(pr.x, pd.w, target.x, ts.width), ey: overlapCentre(pr.y, pd.h, tcy, ts.height) })
       spent.add(i)
     }
@@ -195,7 +195,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
 // times damageMul. Being the new owner, the reflector cannot be hit by it.
 export function reflectProjectiles(state: GameState, defs: Record<string, CharacterDef>): void {
   for (const pr of state.projectiles) {
-    const pd = projectileDef(state, pr, defs)
+    const pd = projectileStats(projectileDef(state, pr, defs), pr)
     for (const p of state.players) {
       if (p.id === pr.owner || outOfPlay(p) || p.status !== 'attack' || p.moveId === null) continue
       const def = defs[p.charId]

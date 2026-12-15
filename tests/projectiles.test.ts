@@ -30,7 +30,7 @@ function field(xs: number[]): GameState {
   return g
 }
 function proj(over: Partial<Projectile> = {}): Projectile {
-  return { owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, x: 0, y: -(h >> 1), vx: f(4), vy: 0, facing: 1, life: 30, ...over }
+  return { owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, power: 0, age: 0, x: 0, y: -(h >> 1), vx: f(4), vy: 0, facing: 1, life: 30, ...over }
 }
 function run(s: GameState, frames: number, inputs: FrameInput[]): GameState {
   for (let i = 0; i < frames; i++) s = step(s, inputs, inputs, MAIN_STAGE, DEFS)
@@ -43,7 +43,7 @@ test('spawn fires one projectile on the spawn frame at body centre + mirrored of
     const p = s.players[0]
     p.facing = -1; p.status = 'attack'; p.moveId = 'special'; p.statusFrame = frame
     spawnProjectiles(s, DEFS)
-    if (frame === 3) expect(s.projectiles).toEqual([{ owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, x: p.x - f(20), y: p.y - (h >> 1), vx: -f(4), vy: 0, facing: -1, life: 30 }])
+    if (frame === 3) expect(s.projectiles).toEqual([{ owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, power: 0, age: 0, x: p.x - f(20), y: p.y - (h >> 1), vx: -f(4), vy: 0, facing: -1, life: 30 }])
     else expect(s.projectiles).toEqual([])
   }
 })
@@ -68,7 +68,7 @@ test('projectile leaving the blast zone is removed', () => {
   const s = field([f(-250), f(250)])
   s.projectiles.push(proj({ x: MAIN_STAGE.blast.right - f(2) }), proj({ x: 0, y: f(-300), vx: 0 }))
   stepProjectiles(s, DEFS, MAIN_STAGE)
-  expect(s.projectiles).toEqual([proj({ x: 0, y: f(-300), vx: 0, life: 29 })])
+  expect(s.projectiles).toEqual([proj({ x: 0, y: f(-300), vx: 0, life: 29, age: 1 })])
 })
 
 test('spawn is skipped while MAX_PROJECTILES are live', () => {

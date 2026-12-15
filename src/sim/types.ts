@@ -60,6 +60,8 @@ export interface Projectile {
   life: number // frames left; removed at 0
   dmgScale: number // FP damage multiplier (256 at spawn; reflectors multiply it)
   reflected: number // times reflected
+  power: number // FP 0..256: charge, lerps ProjectileDef base -> full (sim/projectiles.ts projectileStats)
+  age: number // frames flown (incremented each frame it moves, before hits are checked)
 }
 
 // What happened this frame, for the renderer (sparks, smoke, pillars, shakes) and later audio.
