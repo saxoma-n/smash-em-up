@@ -11,7 +11,7 @@ export const BTN = {
 export interface FrameInput { buttons: number; sx: number; sy: number }
 export const NEUTRAL: FrameInput = Object.freeze({ buttons: 0, sx: 0, sy: 0 })
 
-export type Status = 'idle' | 'run' | 'jump' | 'fall' | 'attack' | 'hitstun' | 'shield' | 'dodge' | 'ledge' | 'dead'
+export type Status = 'idle' | 'run' | 'jump' | 'fall' | 'attack' | 'hitstun' | 'shield' | 'dodge' | 'ledge' | 'dead' | 'jumpsquat'
 
 // All positions and velocities are fixed-point (256 units = 1 px). Plain data only.
 export interface PlayerState {

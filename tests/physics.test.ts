@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import { toFixed } from '../src/sim/fixed'
-import { applyMovement } from '../src/sim/physics'
+import { applyJumpsquat, applyMovement, JUMPSQUAT } from '../src/sim/physics'
 import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type PlayerState } from '../src/sim/types'
@@ -26,6 +26,13 @@ function run(p: PlayerState, input: FrameInput, n: number, prev: FrameInput = in
   for (let i = 0; i < n; i++) { applyMovement(p, input, i === 0 ? prev : input, def, MAIN_STAGE); }
 }
 function press(p: PlayerState, buttons: number) { applyMovement(p, inp(buttons), NEUTRAL, def, MAIN_STAGE) }
+// A ground jump: the press enters jumpsquat, then JUMPSQUAT frames (jumpsquat before movement, as in
+// step) launch it; the player is airborne after the last of them, as one frame of an instant jump was.
+function groundJump(p: PlayerState) {
+  press(p, BTN.JUMP)
+  expect(p.status).toBe('jumpsquat')
+  for (let i = 0; i < JUMPSQUAT; i++) { applyJumpsquat(p, def); applyMovement(p, NEUTRAL, NEUTRAL, def, MAIN_STAGE) }
+}
 
 test('bruiser is registered with sane integer stats', () => {
   expect(def.id).toBe('tester')
@@ -80,7 +87,7 @@ test('releasing stick decelerates to exactly 0 (no drift)', () => {
 test('jump then double jump then no third jump', () => {
   const p = grounded(0)
   expect(p.jumpsLeft).toBe(st.maxJumps)
-  press(p, BTN.JUMP)
+  groundJump(p)
   expect(p.grounded).toBe(false); expect(p.vy).toBeLessThan(0); expect(p.jumpsLeft).toBe(st.maxJumps - 1); expect(p.status).toBe('jump')
   run(p, NEUTRAL, 5)
   press(p, BTN.JUMP)
@@ -95,7 +102,7 @@ test('jump then double jump then no third jump', () => {
 
 test('a full hop lasts about 40 frames and peaks near 3 character heights', () => {
   const p = grounded(0)
-  press(p, BTN.JUMP)
+  groundJump(p)
   let frames = 1; let apex = p.y
   while (!p.grounded && frames < 200) { run(p, NEUTRAL, 1); frames++; apex = Math.min(apex, p.y) }
   expect(frames).toBeGreaterThanOrEqual(36); expect(frames).toBeLessThanOrEqual(44)
@@ -104,7 +111,7 @@ test('a full hop lasts about 40 frames and peaks near 3 character heights', () =
 
 test('holding jump does not re-trigger (edge only)', () => {
   const p = grounded(0)
-  press(p, BTN.JUMP)
+  groundJump(p)
   run(p, inp(BTN.JUMP), 10)
   expect(p.jumpsLeft).toBe(st.maxJumps - 1)
   run(p, inp(BTN.JUMP), 200)

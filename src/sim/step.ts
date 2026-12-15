@@ -2,7 +2,7 @@ import { CHARACTERS, type CharacterDef } from '../characters'
 import { checkKOs, resolveHits, tickTimers } from './combat'
 import { applyDefense } from './defense'
 import { advanceMove, selectMove, startMove } from './moves'
-import { applyMovement } from './physics'
+import { applyJumpsquat, applyMovement } from './physics'
 import { spawnProjectiles, stepProjectiles } from './projectiles'
 import { MAIN_STAGE, type Stage } from './stage'
 import { cloneState } from './state'
@@ -12,7 +12,7 @@ import type { FrameInput, GameState } from './types'
 // inputs[i] / prevInputs[i] are player i's input this frame and last frame (edges are read from
 // the pair). defs maps charId to character data (tests pass synthetic characters). Order, players
 // always in index order and projectiles in array order:
-//   1. per player: defense -> move advance/select -> movement (a player in hitlag only counts it down)
+//   1. per player: defense -> jumpsquat -> move advance/select -> movement (a player in hitlag only counts it down)
 //      (skipped for dead players and for players waiting to respawn, who stay parked at spawn)
 //   2. spawnProjectiles -> stepProjectiles -> resolveHits (players, then projectiles) -> checkKOs
 //   3. tickTimers for every player that is not dead and was not frozen this frame
@@ -40,6 +40,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     const input = inputs[i]
     const prev = prevInputs[i]
     applyDefense(p, input, prev, def, stage, s.players)
+    applyJumpsquat(p, def)
     // A running move advances; one that ends this frame frees the player to start the next.
     if (p.status === 'attack') advanceMove(p, def, input)
     const id = selectMove(p, input, prev, def)

@@ -5,6 +5,7 @@ import type { Stage } from './stage'
 import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 
 const STICK_DEADZONE = 24 // |sx| below this is neutral
+export const JUMPSQUAT = 3 // frames on the ground between a ground jump press and leaving the ground
 export const STICK_DOWN = 64 // sy at or above this counts as DOWN (y grows downward, so +sy = down)
 
 // Movement statuses this module owns; anything else (attack, hitstun, ...) is left alone.
@@ -50,13 +51,31 @@ function leaveGround(p: PlayerState, maxJumps: number): void {
   if (p.status === 'shield') { p.status = 'fall'; p.statusFrame = 0 }
 }
 
+// Jumpsquat: a ground jump press puts the player in 'jumpsquat' (statusFrame 0, set by
+// applyMovement); this runs right after defense, before move selection, and launches the jump on
+// the JUMPSQUAT-th frame, so an aerial pressed on that frame comes out on time (out-of-shield
+// aerial = JUMPSQUAT + its startup). A hit during jumpsquat replaces the status: no jump follows.
+export function applyJumpsquat(p: PlayerState, def: CharacterDef): void {
+  if (p.status !== 'jumpsquat') return
+  if (++p.statusFrame < JUMPSQUAT) return
+  p.vy = -def.stats.jumpVel
+  p.jumpsLeft--
+  p.grounded = false
+  p.onPlatform = -1
+  p.status = 'jump'
+  p.statusFrame = 0
+}
+
 // Advances one frame of movement for a player. Mutates p (step calls this on a cloned state).
 // Order: horizontal control, jump/drop, gravity, integrate, ground/landing resolution.
 export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef, stage: Stage): void {
   if (p.status === 'ledge') return // hanging: defense.ts owns position and velocity
   const st = def.stats
   // Shielding and dodging players do not run, turn, jump or drop (they still slide to a stop).
-  const canAct = p.hitstun <= 0 && p.status !== 'shield' && p.status !== 'dodge'
+  const squat = p.status === 'jumpsquat'
+  const canAct = p.hitstun <= 0 && p.status !== 'shield' && p.status !== 'dodge' && !squat
+  // A ground jump may also start from shield once shield stun is over (out of shield).
+  const oosJump = p.status === 'shield' && p.shieldstun <= 0 && p.hitstun <= 0
   // During a move: no jump or drop, and no run/turn/drift unless the move is movable; a movable
   // (aerial) move only drifts in the air, so its landing lag on the ground cannot run or turn.
   const move = p.status === 'attack' && p.moveId !== null ? def.moves[p.moveId] : undefined
@@ -81,11 +100,12 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   // Jump (rising edge only) and drop-through (DOWN rising edge on a soft platform).
   const jumpPressed = (input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0
   const downPressed = isDown(input) && !isDown(prev)
-  if (canJump && jumpPressed && p.jumpsLeft > 0) {
-    p.vy = -(p.grounded ? st.jumpVel : st.doubleJumpVel)
+  if ((canJump || oosJump) && jumpPressed && p.jumpsLeft > 0 && p.grounded) {
+    p.status = 'jumpsquat' // applyJumpsquat launches it JUMPSQUAT frames later
+    p.statusFrame = 0
+  } else if (canJump && jumpPressed && p.jumpsLeft > 0) {
+    p.vy = -st.doubleJumpVel
     p.jumpsLeft--
-    p.grounded = false
-    p.onPlatform = -1
   } else if (canJump && downPressed && p.grounded && platformById(stage, p.onPlatform)?.solid === false) {
     leaveGround(p, st.maxJumps)
     p.y += 1 // start just below the top so the landing check does not catch it again
