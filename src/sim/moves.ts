@@ -13,6 +13,7 @@ import { BTN, NEUTRAL, type FrameInput, type PlayerState, type Status } from './
 const STICK_DEADZONE = 24 // below this on both axes the stick is neutral
 const STICK_FLICK = 100 // |sx| or |sy| past this, from at or below it the frame before, is a smash flick
 const STICK_MAX = 127
+const STICK_ANGLE = 40 // |sy| at or past this (stick still mostly sideways) angles a forward tilt
 export const CHARGE_MAX = 60 // frames a smash can charge; full charge = x1.4 damage and base knockback
 
 // Statuses from which a new move may start. Not attack, so a running move (startup, active
@@ -39,6 +40,7 @@ const FALLBACKS: Record<string, string[]> = {
   fsmash: ['smash', 'ftilt'], usmash: ['utilt'], dsmash: ['dtilt'], dashattack: ['ftilt'],
   bair: ['nair'], uair: ['nair'], dair: ['nair'],
   nspecial: ['special'], sspecial: ['special'], uspecial: ['special'], dspecial: ['special'],
+  ftiltHi: ['ftilt'], ftiltLo: ['ftilt'], sspecialSmash: ['sspecial', 'special'],
 }
 function resolve(id: string, def: CharacterDef): string | null {
   if (def.moves[id]) return id
@@ -75,7 +77,7 @@ function pickMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: Char
     else if (horizontal) {
       if (flicked(sx, stickX(prev))) id = 'fsmash'
       else if (p.status === 'run' && Math.abs(p.vx) >= def.stats.runSpeed && Math.sign(sx) === p.facing) id = 'dashattack'
-      else id = 'ftilt'
+      else id = ay >= STICK_ANGLE ? (sy < 0 ? 'ftiltHi' : 'ftiltLo') : 'ftilt'
     } else id = 'jab'
     return resolve(id, def)
   }
@@ -92,7 +94,8 @@ function pickMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: Char
     }
   }
   if (pressed(input, prev, BTN.SPECIAL)) {
-    const id = resolve(vertical ? (sy < 0 ? 'uspecial' : 'dspecial') : horizontal ? 'sspecial' : 'nspecial', def)
+    const side = flicked(sx, stickX(prev)) ? 'sspecialSmash' : 'sspecial'
+    const id = resolve(vertical ? (sy < 0 ? 'uspecial' : 'dspecial') : horizontal ? side : 'nspecial', def)
     return id === 'uspecial' && p.upSpecialUsed === 1 ? null : id // once per airtime
   }
   return null
@@ -110,8 +113,17 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput): vo
   if (moveId === 'uspecial') p.upSpecialUsed = 1
   const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
   const sx = cx !== 0 && p.grounded && (moveId === 'fsmash' || moveId === 'smash') ? cx * STICK_MAX : stickX(input)
-  const turns = moveId === 'sspecial' || (p.grounded && (moveId === 'ftilt' || moveId === 'smash' || moveId === 'fsmash'))
+  const turns = moveId === 'sspecial' || moveId === 'sspecialSmash' || (p.grounded && (moveId === 'ftilt' || moveId === 'ftiltHi' || moveId === 'ftiltLo' || moveId === 'smash' || moveId === 'fsmash'))
   if (turns && Math.abs(sx) >= STICK_DEADZONE) p.facing = sx > 0 ? 1 : -1
+}
+
+// Jab chains: ATTACK newly pressed while the running move's statusFrame is inside its chain window
+// cancels into chain.next (step starts it). Null otherwise.
+export function chainMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef): string | null {
+  if (p.status !== 'attack' || p.moveId === null) return null
+  const c = def.moves[p.moveId]?.chain
+  if (!c || !pressed(input, prev, BTN.ATTACK) || p.statusFrame < c.from || p.statusFrame > c.to) return null
+  return c.next
 }
 
 function moveLength(def: CharacterDef, moveId: string): number {

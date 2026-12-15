@@ -1,7 +1,7 @@
 import { CHARACTERS, type CharacterDef } from '../characters'
 import { checkKOs, resolveHits, tickTimers } from './combat'
 import { applyDefense } from './defense'
-import { advanceMove, selectMove, startMove } from './moves'
+import { advanceMove, chainMove, selectMove, startMove } from './moves'
 import { applyJumpsquat, applyLag, applyMovement } from './physics'
 import { spawnProjectiles, stepProjectiles } from './projectiles'
 import { MAIN_STAGE, type Stage } from './stage'
@@ -44,6 +44,8 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     applyLag(p)
     // A running move advances; one that ends this frame frees the player to start the next.
     if (p.status === 'attack') advanceMove(p, def, input)
+    const chained = chainMove(p, input, prev, def)
+    if (chained !== null) startMove(p, chained, input)
     const id = selectMove(p, input, prev, def)
     if (id !== null) startMove(p, id, input)
     applyMovement(p, input, prev, def, stage)

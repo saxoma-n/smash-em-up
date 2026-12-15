@@ -68,6 +68,7 @@ export interface MoveDef {
   endlag: number // recovery frames after the last active frame
   hitboxes: HitboxDef[]
   landingLag?: number // lag frames when landing mid-move (status 'landing')
+  chain?: { next: string; from: number; to: number } // ATTACK pressed on statusFrame from..to cancels into next (jab chains)
   freefall?: true // ending the move airborne leaves the player helpless ('freefall') until landing
   freefallLandingLag?: number // landing lag out of that freefall (default 0)
   movable?: boolean // aerials: air drift still allowed while the move runs
@@ -85,6 +86,8 @@ export interface MoveDef {
 }
 
 // Move ids selectMove can pick (moves.ts maps missing ones to fallbacks, e.g. fsmash -> smash -> ftilt).
+// Optional variants beyond these: jab2/jab3 (via chain), ftiltHi/ftiltLo (angled forward tilt) and
+// sspecialSmash (side special with a stick flick); each falls back to its base move.
 export const MOVE_IDS = ['jab', 'ftilt', 'utilt', 'dtilt', 'dashattack', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair', 'nspecial', 'sspecial', 'uspecial', 'dspecial'] as const
 
 export interface CharacterDef {
