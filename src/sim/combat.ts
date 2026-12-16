@@ -22,7 +22,7 @@ import type { GameState, PlayerState } from './types'
 // acts again on the 60th frame after the KO.
 export const RESPAWN_FRAMES = 60
 export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
-export const PULL_MAX = 768 // fastest pull (MoveDef hitbox pull), fixed-point px/frame (3 px/frame)
+export const PULL_MAX = 1536 // fastest pull (MoveDef hitbox pull), fixed-point px/frame (6 px/frame)
 export const ARMOR_BREAK = 200 // tenths of a percent: damage armor absorbs in one move use before it breaks
 export const ARMOR_BREAK_STUN = 20 // extra hitstun frames on the hit that breaks armor
 
@@ -177,10 +177,13 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     if (rank >= lastRank) { lastRank = rank; state.lastHit = { attacker, move, target: target.id, damage: hb.damage } }
     if (armored && !broke) continue
     if (hb.pull) {
-      // Pull: velocity toward the hitbox centre (a quarter of the gap per frame, capped), base hitstun.
+      // Pull: velocity toward the hitbox centre (a quarter of the gap per frame, capped) plus the
+      // attacker's velocity, base hitstun.
+      // A melee pull also carries the attacker's own velocity, so a moving (e.g. falling) multi-hit keeps its target.
       const clamp = (v: number) => Math.max(-PULL_MAX, Math.min(PULL_MAX, v)) + 0
-      target.vx = clamp((bx - target.x) >> 2)
-      target.vy = clamp((by - (target.y - (defs[target.charId].stats.height >> 1))) >> 2)
+      const carrier = projectile ? undefined : state.players[attacker]
+      target.vx = clamp((bx - target.x) >> 2) + (carrier?.vx ?? 0) + 0
+      target.vy = clamp((by - (target.y - (defs[target.charId].stats.height >> 1))) >> 2) + (carrier?.vy ?? 0) + 0
       if (target.vy < 0) { target.grounded = false; target.onPlatform = -1 }
       target.stallLeft = 0 // a hit ends an air stall
       target.hitstun = hb.hitstun

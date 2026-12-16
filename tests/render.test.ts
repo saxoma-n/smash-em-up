@@ -3,7 +3,7 @@ import { drawGame, focusView, gameCamera, limbPoints } from '../src/render/draw'
 import { drawHud, MOVE_NAMES } from '../src/render/hud'
 import { CHARACTERS } from '../src/characters'
 import { MOVE_IDS } from '../src/characters/types'
-import { toPx } from '../src/sim/fixed'
+import { toFixed, toPx } from '../src/sim/fixed'
 import { MAIN_STAGE } from '../src/sim/stage'
 import { cloneState, createGame, checksum } from '../src/sim/state'
 import { step } from '../src/sim/step'
@@ -187,4 +187,72 @@ test('attack visuals: swoosh on active frames, charge flare, burst ring, all wit
     expect(calls.some(c => c.startsWith('fill(') || c === 'fill()')).toBe(true)
     expect(JSON.stringify(s)).toBe(snapshot)
   }
+})
+
+test('the Compile Blast charge ball grows with the stored charge and matches the fired shot', async () => {
+  const { chargeBall } = await import('../src/render/draw')
+  const def = CHARACTERS.ekansh
+  const s = createGame(['ekansh', 'tester'], 1, 1, { training: true })
+  const p = s.players[0]
+  p.x = 0; p.y = 0; p.grounded = true; p.status = 'idle'; p.facing = 1
+  expect(chargeBall(p, def)).toBeNull()
+  p.status = 'attack'; p.moveId = 'nspecial'; p.statusFrame = 12
+  p.storedCharge = 0
+  const lo = chargeBall(p, def)!
+  p.storedCharge = 132
+  const hi = chargeBall(p, def)!
+  expect(hi.r).toBeGreaterThan(lo.r * 2)
+  const pd = def.projectiles![def.moves.nspecialFire.spawn!.kind]
+  expect(lo.r).toBeCloseTo(toPx(pd.w) / 2)
+  expect(hi.r).toBeCloseTo(toPx(pd.full!.w) / 2)
+  expect(hi.x).toBeGreaterThan(0) // held out in front of the laptop
+  p.statusFrame = 5 // still entering the charge: nothing to show yet
+  expect(chargeBall(p, def)).toBeNull()
+})
+
+test('a fired Compile Blast is drawn at its power-scaled size', () => {
+  const s = createGame(['ekansh', 'tester'], 1, 1, { training: true })
+  const pd = CHARACTERS.ekansh.projectiles![0]
+  const r = (power: number) => {
+    const g = cloneState(s)
+    g.projectiles.push({ owner: 0, charId: 'ekansh', kind: 0, x: 0, y: toFixed(-100), vx: 0, vy: 0, facing: 1, life: 30, dmgScale: 256, reflected: 0, power, age: 0 })
+    const { ctx, calls } = fakeCtx()
+    drawGame(ctx, g, MAIN_STAGE, false)
+    return calls.filter(c => c.startsWith('arc(0,-100,')).map(c => Number(c.split(',')[2]))
+  }
+  expect(r(256)).toContain(toPx(pd.full!.w) / 2) // the core; a glow ring is drawn around it
+  expect(r(0)).toContain(toPx(pd.w) / 2)
+})
+
+test('move effects: long thin hitboxes draw as beams, Ekansh up smash as a fading chain of bubbles', async () => {
+  const { moveFx } = await import('../src/render/draw')
+  const def = CHARACTERS.ekansh
+  const p = createGame(['ekansh', 'tester'], 1, 1).players[0]
+  p.x = 0; p.y = 0; p.facing = 1; p.status = 'attack'
+  p.moveId = 'uair'; p.statusFrame = 16 // first tick
+  const beam = moveFx(p, def)
+  expect(beam).toHaveLength(1)
+  expect(beam[0].kind).toBe('beam')
+  expect(beam[0].h).toBeGreaterThan(beam[0].w * 3)
+  p.statusFrame = 17 // between ticks: the beam stays up, dimmer
+  expect(moveFx(p, def).map(f => [f.kind, f.alpha])).toEqual([['beam', 0.55]])
+  p.moveId = 'fsmash'; p.statusFrame = 16
+  expect(moveFx(p, def).map(f => f.kind)).toEqual(['beam'])
+  p.moveId = 'usmash'; p.statusFrame = 18 // third burst live
+  const bubbles = moveFx(p, def)
+  expect(bubbles.map(f => f.kind)).toEqual(['bubble', 'bubble', 'bubble'])
+  expect(bubbles[2].alpha).toBe(1)
+  expect(bubbles[0].alpha).toBeLessThan(bubbles[1].alpha)
+  p.moveId = 'jab'; p.statusFrame = 4
+  expect(moveFx(p, def)).toEqual([]) // ordinary hits keep the swoosh
+})
+
+test('a stored charge shows as a smaller ball on the laptop while idle', async () => {
+  const { chargeBall } = await import('../src/render/draw')
+  const p = createGame(['ekansh', 'tester'], 1, 1).players[0]
+  p.status = 'idle'; p.storedCharge = 132
+  const b = chargeBall(p, CHARACTERS.ekansh)!
+  expect(b.stored).toBe(true)
+  p.storedCharge = 0
+  expect(chargeBall(p, CHARACTERS.ekansh)).toBeNull()
 })

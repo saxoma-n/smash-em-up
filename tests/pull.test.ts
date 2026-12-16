@@ -32,7 +32,7 @@ function duel(dx: number): GameState {
 }
 
 test('a pull hit moves the target toward the box centre, capped at PULL_MAX', () => {
-  expect(PULL_MAX).toBe(768)
+  expect(PULL_MAX).toBe(1536) // 6 px/frame: fast enough to drag a grounded foe up Ekansh's up smash arc
   const g = duel(30)
   startMove(g.players[0], 'jab', NEUTRAL, PULLER)
   resolveHits(g, DEFS)
@@ -67,4 +67,14 @@ test('pull ticks keep a target inside a multi-hit beam until the finisher', () =
   }
   expect(hits).toBe(5)
   expect(groups.size).toBe(5)
+})
+
+test("a pull hit carries the attacker's own velocity (so a falling multi-hit keeps its target)", () => {
+  const g = duel(30)
+  const a = g.players[0]
+  a.vx = f(1); a.vy = f(10)
+  startMove(a, 'jab', NEUTRAL, PULLER)
+  resolveHits(g, DEFS)
+  expect(g.players[1].vx).toBe(PULL_MAX + f(1))
+  expect(g.players[1].vy).toBe(f(10))
 })

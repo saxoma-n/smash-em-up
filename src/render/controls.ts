@@ -47,10 +47,10 @@ export function controlsHtml(): string {
     row(`${n.uair} / ${n.dair}`, `${CU} / ${CD}`),
   ]
   const specials = [
-    row(n.nspecial, `${S}: spit a glob`),
-    row(n.sspecial, `${L} or ${R} + ${S}: scrambling charge`),
-    row(n.uspecial, `${U} + ${S}: spring leap (once per airtime)`),
-    row(n.dspecial, `${D} + ${S}: ground pound, shockwave on landing`),
+    row(n.nspecial, `${S} to charge (the ball grows), ${S} again to fire, ${SH} to keep the charge`),
+    row(n.sspecial, `hold ${L} or ${R}, then ${S}: slow homing packet; press them together: fast payload`),
+    row(n.uspecial, `${U} + ${S}: thruster (once per airtime), steer with the stick; helpless until you land`),
+    row(n.dspecial, `${D} + ${S}: reflector pulse, held up while ${S} is held`),
   ]
   const training = [
     row('Reset the dummy', key(UI_KEYS.reset)),

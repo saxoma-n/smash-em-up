@@ -9,6 +9,7 @@ export const MOVE_NAMES: Record<string, string> = {
   nair: 'neutral air', fair: 'forward air', bair: 'back air', uair: 'up air', dair: 'down air',
   nspecial: 'neutral special', sspecial: 'side special', uspecial: 'up special', dspecial: 'down special',
   special: 'special', dspecialLand: 'ground pound shockwave',
+  jab2: 'jab 2', jab3: 'jab 3', sspecialSmash: 'side special (smash)', nspecialFire: 'neutral special shot',
 }
 
 const DISPLAY = '"Lilita One", sans-serif'

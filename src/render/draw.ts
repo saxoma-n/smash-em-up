@@ -1,6 +1,7 @@
 import type { CharacterDef } from '../characters'
 import { toPx } from '../sim/fixed'
 import { activeHitboxes } from '../sim/moves'
+import { projectileStats } from '../sim/projectiles'
 import type { Stage } from '../sim/stage'
 import type { GameState, PlayerState, Projectile } from '../sim/types'
 import { charDef, INK, KEYLINE, LIFT_SHADOW, mix, paintFighter, type Pose } from './fighters'
@@ -204,6 +205,100 @@ export function limbPoints(p: PlayerState, def: CharacterDef): { x: number; y: n
   return [{ x: tgt.x * k + shake, y: tgt.y * k }]
 }
 
+// The ball a stored-charge special (MoveDef.chargeSpecial) holds out while charging and on the fire
+// move's frames before the shot leaves: world px centre at the shot's spawn point, radius = the shot's
+// half width at the current charge (so it matches the projectile it becomes). Null otherwise.
+// A stored charge (not charging, free to move) shows as a dimmer, smaller ball (stored: true).
+export function chargeBall(p: PlayerState, def: CharacterDef): { x: number; y: number; r: number; power: number; stored: boolean } | null {
+  const cs = def.moves.nspecial?.chargeSpecial
+  const fire = cs && def.moves[cs.fireMove]
+  if (!cs || !fire?.spawn) return null
+  const holding = p.status === 'attack' && ((p.moveId === 'nspecial' && p.statusFrame >= cs.enter) || (p.moveId === cs.fireMove && p.statusFrame < fire.spawn.frame))
+  const stored = !holding && p.storedCharge > 0 && ['idle', 'run', 'jump', 'fall'].includes(p.status)
+  if (!holding && !stored) return null
+  const power = Math.floor((p.storedCharge * 256) / cs.max)
+  const pd = def.projectiles![fire.spawn.kind]
+  const { w } = projectileStats(pd, { power, age: 0, dmgScale: 256 } as Projectile)
+  return {
+    x: toPx(p.x + p.facing * fire.spawn.x), y: toPx(p.y - (def.stats.height >> 1) + fire.spawn.y), r: toPx(w) / 2 * (stored ? 0.6 : 1), power, stored,
+  }
+}
+
+// Move effects drawn instead of the swoosh (render only), relative to the body centre with facing
+// applied, px. Long thin hitboxes (4:1 or more, i.e. beams such as Ekansh's forward smash and up air)
+// draw as a beam; moves in BUBBLES draw every burst fired so far as a bubble, older ones fading.
+export interface MoveFx { kind: 'beam' | 'bubble'; x: number; y: number; w: number; h: number; alpha: number }
+const BUBBLES = new Set(['ekansh:usmash'])
+export function moveFx(p: PlayerState, def: CharacterDef): MoveFx[] {
+  if (p.status !== 'attack' || p.moveId === null) return []
+  const m = def.moves[p.moveId]
+  if (!m) return []
+  const at = (h: { x: number; y: number; w: number; h: number }, alpha: number, kind: MoveFx['kind']): MoveFx =>
+    ({ kind, x: p.facing * toPx(h.x) + 0, y: toPx(h.y), w: toPx(h.w), h: toPx(h.h), alpha })
+  const f = p.statusFrame
+  if (BUBBLES.has(`${def.id}:${p.moveId}`)) {
+    return [...m.hitboxes].filter(h => h.activeFrom <= f && f <= h.activeTo + 10).sort((a, b) => a.activeFrom - b.activeFrom)
+      .map(h => at(h, f <= h.activeTo ? 1 : Math.max(0.15, 0.8 - (f - h.activeTo) * 0.08), 'bubble'))
+  }
+  // A beam stays up across its whole active span (its ticks are single frames), brightest on hit frames.
+  const beams = m.hitboxes.filter(h => Math.max(h.w, h.h) >= 4 * Math.min(h.w, h.h))
+  if (beams.length === 0 || f < Math.min(...beams.map(h => h.activeFrom)) || f > Math.max(...beams.map(h => h.activeTo))) return []
+  const live = beams.filter(h => h.activeFrom <= f && f <= h.activeTo)
+  if (live.length > 0) return live.map(h => at(h, 1, 'beam'))
+  const last = beams.filter(h => h.activeFrom <= f).sort((a, b) => b.activeFrom - a.activeFrom)[0]
+  return [at(last, 0.55, 'beam')]
+}
+
+function drawMoveFx(ctx: CanvasRenderingContext2D, fx: MoveFx[], x: number, cy: number, t: number): void {
+  ctx.save()
+  for (const e of fx) {
+    const cx = x + e.x, cyy = cy + e.y
+    ctx.globalAlpha = e.alpha
+    if (e.kind === 'bubble') {
+      const r = Math.min(e.w, e.h) / 2 * 0.85
+      ctx.fillStyle = 'rgba(255, 70, 70, 0.35)'
+      ctx.strokeStyle = '#ff4646'
+      ctx.lineWidth = 3
+      ctx.beginPath(); ctx.arc(cx, cyy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+      continue
+    }
+    // Beam: an orange glow around a red-hot core, flickering.
+    const flick = 0.85 + 0.15 * Math.sin(t * 1.7)
+    ctx.fillStyle = '#ff9a3c'
+    ctx.globalAlpha = e.alpha * 0.7 * flick
+    ctx.beginPath(); ctx.roundRect(cx - e.w / 2, cyy - e.h / 2, e.w, e.h, Math.min(e.w, e.h) / 2); ctx.fill()
+    const cw = e.w > e.h ? e.w * 0.92 : e.w * 0.4, ch = e.w > e.h ? e.h * 0.4 : e.h * 0.92
+    ctx.fillStyle = '#ff2d2d'
+    ctx.globalAlpha = e.alpha
+    ctx.beginPath(); ctx.roundRect(cx - cw / 2, cyy - ch / 2, cw, ch, Math.min(cw, ch) / 2); ctx.fill()
+  }
+  ctx.restore()
+}
+
+// Compile Blast: a dark core with green code spiralling in, brighter and busier with power (0..256).
+function drawBlast(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, power: number, t: number): void {
+  const k = power / 256
+  ctx.save()
+  ctx.globalAlpha = 0.25 + 0.2 * k + 0.1 * Math.sin(t * 0.3)
+  ctx.fillStyle = '#3dff7a'
+  ctx.beginPath(); ctx.arc(x, y, r * 1.35, 0, Math.PI * 2); ctx.fill()
+  ctx.globalAlpha = 1
+  ctx.fillStyle = '#0d2615'
+  ctx.strokeStyle = '#3dff7a'
+  ctx.lineWidth = Math.max(1, r * 0.12)
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+  const turns = 1 + 2 * k
+  ctx.lineWidth = Math.max(0.8, r * 0.08)
+  ctx.beginPath()
+  for (let i = 0; i <= 40; i++) {
+    const u = i / 40, a = t * 0.25 + u * turns * Math.PI * 2, rr = r * 0.85 * (1 - u)
+    if (i === 0) ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr)
+    else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr)
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
 // Labels are drawn in world space, so font sizes are divided by scale to stay readable on screen.
 function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolean, scale: number, t: number): void {
   const def = charDef(p.charId)
@@ -253,7 +348,15 @@ function drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerState, debug: boolea
   paintFighter(ctx, p.charId, w, h, pose, def.color, key, hurtF >= 0 && hurtF < 3)
   ctx.restore()
 
-  if (!waiting) drawSwooshes(ctx, p, def, x, cy)
+  const fx = waiting ? [] : moveFx(p, def)
+  if (fx.length > 0) drawMoveFx(ctx, fx, x, cy, t)
+  else if (!waiting) drawSwooshes(ctx, p, def, x, cy)
+  const ball = waiting ? null : chargeBall(p, def)
+  if (ball) {
+    if (ball.stored) ctx.globalAlpha = alpha * 0.75
+    drawBlast(ctx, ball.x, ball.y, ball.r, ball.power, t)
+    ctx.globalAlpha = alpha
+  }
   if (charging) {
     // Charge sparks orbit tighter and grow as the smash charges.
     const k = Math.min(1, p.charge / 60)
@@ -456,8 +559,14 @@ function drawProjectiles(ctx: CanvasRenderingContext2D, s: GameState, debug: boo
   for (const pr of s.projectiles) {
     const id = pr.charId
     const def = charDef(id)
-    const { w, h } = def.projectiles?.[pr.kind] ?? { w: 2560, h: 2560 }
+    const pd = def.projectiles?.[pr.kind]
+    const { w, h } = pd ? projectileStats(pd, pr) : { w: 2560, h: 2560 } // charged shots draw at their real size
     const x = toPx(pr.x), y = toPx(pr.y), r = toPx(w) / 2
+    if (pd?.full && def.moves.nspecial?.chargeSpecial) {
+      drawBlast(ctx, x, y, r, pr.power, s.frame)
+      if (debug) { ctx.lineWidth = 2 / scale; ctx.strokeStyle = HITBOX_RED; ctx.strokeRect(toPx(pr.x - w / 2), toPx(pr.y - h / 2), toPx(w), toPx(h)) }
+      continue
+    }
     const color = PROJ_COLOR[id] ?? def.color
     const vx = toPx(pr.vx), vy = toPx(pr.vy)
     ctx.fillStyle = color
