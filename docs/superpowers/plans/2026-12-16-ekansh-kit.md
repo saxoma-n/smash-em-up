@@ -2,12 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Rewrite Ekansh from `docs/design/ekansh.md` (everything except grabs and throws), with every doc number checked by a test, and make angled forward tilt reachable from the keyboard.
+**Goal:** Rewrite Ekansh from `docs/design/ekansh.md` (everything except grabs and throws), with every doc number checked by a test.
 
 **Architecture:**
 - **Data:** `src/characters/ekansh.ts` is rebuilt on the Part 1 sim rules, written in the doc's own frame numbers through two small builders in `src/characters/build.ts`.
 - **Doc table:** `tests/fixtures/ekansh-doc.ts` transcribes the doc's numbers as a table. `tests/ekansh-frames.test.ts` checks the data against it: static checks for frames and damage, sim measurements for shield advantage, out-of-shield timing and charge timing.
-- **Out of scope:** no sim rule changes except the angled-tilt input (Task 1).
+- **Out of scope:** no sim rule changes.
 
 **Tech Stack:** TypeScript, Vitest (unchanged).
 
@@ -24,40 +24,19 @@
   - The forward smash beam reaches about 3.5–4 lengths, 140 px from the body centre.
 - **Grabs and throws are not implemented**, and no grab input is added.
 - **Determinism:** integers only, no `-0`, original names only.
-- **Existing tests** may change only where they assert Ekansh's old estimates (`tests/ekansh.test.ts` is rewritten) or the old diagonal → up-tilt mapping for a character that now has angled tilts.
+- **Existing tests** may change only where they assert Ekansh's old estimates (`tests/ekansh.test.ts` is rewritten).
 - Every task ends with `npm test` and `npm run build` passing, then one commit.
 
 ## Review Focus
 
-1. **A charged blast that is reflected back at Ekansh:** the power-scaled damage times 1.5, credited to the reflector, never his own hitbox. Pinned in Task 5.
-2. **Up special used, then landing, then a second up special in the same airtime after a ledge grab:** helpless only after the move. Ledge grab and landing both re-arm it. Pinned in Task 5.
-3. **Holding down special in the air:** the air stall happens once per airtime even when the reflector is held for a long time, and the held reflector still reflects after the stall ends. Pinned in Task 5.
-4. **The diagonal tilt rule on characters without angled tilts:** Prem and Marco keep up tilt / down tilt on keyboard diagonals. Pinned in Task 1.
-5. **The forward smash beam against a crouching or short target:** the beam's bottom edge sits above a 30 px-tall hurtbox on the ground. Pinned in Task 3.
+1. **A charged blast that is reflected back at Ekansh:** the power-scaled damage times 1.5, credited to the reflector, never his own hitbox. Pinned in Task 4.
+2. **Up special used, then landing, then a second up special in the same airtime after a ledge grab:** helpless only after the move. Ledge grab and landing both re-arm it. Pinned in Task 4.
+3. **Holding down special in the air:** the air stall happens once per airtime even when the reflector is held for a long time, and the held reflector still reflects after the stall ends. Pinned in Task 4.
+4. **The forward smash beam against a crouching or short target:** the beam's bottom edge sits above a 30 px-tall hurtbox on the ground. Pinned in Task 2.
 
 ---
 
-### Task 1: Angled forward tilt from keyboard diagonals
-
-**Files:**
-- Modify: `src/sim/moves.ts`, `src/input/keyboard.ts` (comment only)
-- Test: `tests/variants.test.ts`, `tests/input.test.ts`
-
-**Interfaces:**
-- Produces this rule in `selectMove`'s grounded ATTACK branch. When no flick is read and the stick is diagonal (`|sx| >= 64 && |sy| >= 64`, digital buttons folded in as today) and the character has `ftiltHi` (for up) or `ftiltLo` (for down), the move is `ftiltHi`/`ftiltLo`. Otherwise selection is unchanged: a diagonal still picks up tilt or down tilt for characters without the variants.
-- Smash flicks win as today: a direction newly pressed on the same frame as ATTACK is still read first.
-- Ruling for the owner: keyboard W+D+O (D and W held, then O) gives Ekansh's up-angled forward tilt; W alone + O stays up tilt.
-
-- [ ] **Step 1:** Write the failing tests:
-  - `tests/variants.test.ts` `keyboard diagonal + ATTACK picks the angled tilt`: a character with variants, input `readKeyboard(new Set(['KeyD','KeyW','KeyO']))` with prev `readKeyboard(new Set(['KeyD','KeyW']))`, gives `ftiltHi`. The same with S gives `ftiltLo`.
-  - `a diagonal on a character without variants is still up tilt`: TESTER gives `utilt`.
-  - `pure up is still up tilt for a character with variants`.
-- [ ] **Step 2:** Run `npx vitest run tests/variants.test.ts`. Expected: the first test FAILs (it gets `utilt`).
-- [ ] **Step 3:** Implement the rule in `selectMove`. Update the diagonal comment in `keyboard.ts` (Ruling 15) to point to it.
-- [ ] **Step 4:** Run `npm test && npm run build`. Expected: pass.
-- [ ] **Step 5:** Commit: `feat: keyboard diagonals pick angled forward tilts when a character has them`.
-
-### Task 2: Doc table, builders, stats and ground normals
+### Task 1: Doc table, builders, stats and ground normals
 
 **Files:**
 - Create: `tests/fixtures/ekansh-doc.ts`, `tests/ekansh-frames.test.ts`
@@ -87,8 +66,6 @@
 | jab2 | 25 | 4–6: 1.8 | 22, −8, 28, 22 | 80, 1.5, 0.5, 8 | `chain: { next: 'jab3', from: 6, to: 18 }` |
 | jab3 | 37 | 6–8: 1.0 (g0); 12–13: 4.5 (g1) | 22, −8, 28, 22; 30, −8, 40, 30 | 70, 1.5, 0, 6; 40, 4, 5, 14 | |
 | ftilt | 33 | 7–8: 13.0; 9–10: 10.5; 11–12: 8.0 | 47, −8, 86, 18 | 35, 4.5, 7, 16 | adv −14; all three windows group 0 (ruling below) |
-| ftiltHi | 33 | same windows and damage | 45, −24, 84, 18 | 50, 4.5, 7, 16 | adv −14 |
-| ftiltLo | 33 | same windows and damage | 45, 8, 84, 16 | 20, 4.5, 7, 16 | adv −14 |
 | utilt | 37 | 5–7: far 10.0 and close 9.0; 8–9: far 8.0 and close 9.0 | far 22, −40, 34, 28; close −4, −38, 30, 34 | 88, 4, 6.5, 15 | adv −22; all group 0 (one hit) |
 | dtilt | 40 | 8–10: 14.0 | 42, 22, 60, 12 | 80, 4, 6.5, 16 | adv −19 |
 | dashattack | 45 | 10–11: 11.0 (big); 12–14: 11.0 (small) | big 30, −4, 48, 32; small 26, −4, 36, 24 | 45, 4, 6, 15 | adv −20; motion `[{frame: 0, vx: f(2.5)}, {frame: 14}]`; group 0 |
@@ -109,7 +86,7 @@ Ruling for jab chains: the doc gives no cancel window. `from: 6, to: 18` (status
 - [ ] **Step 4:** Run `npm test && npm run build`. Expected: pass.
 - [ ] **Step 5:** Commit: `feat: Ekansh ground normals to spec (jab chain, tilts, dash attack)`.
 
-### Task 3: Smash attacks
+### Task 2: Smash attacks
 
 **Files:**
 - Modify: `src/characters/ekansh.ts`, `tests/fixtures/ekansh-doc.ts`, `tests/ekansh-frames.test.ts`, `tests/helpers/advantage.ts`
@@ -138,7 +115,7 @@ Ruling for jab chains: the doc gives no cancel window. `from: 6, to: 18` (status
 - [ ] **Step 4:** Run `npm test && npm run build`. Expected: pass.
 - [ ] **Step 5:** Commit: `feat: Ekansh smash attacks to spec (firewall stream, data column, dual-boot surge)`.
 
-### Task 4: Aerials
+### Task 3: Aerials
 
 **Files:**
 - Modify: `src/characters/ekansh.ts`, `tests/fixtures/ekansh-doc.ts`, `tests/ekansh-frames.test.ts`
@@ -170,7 +147,7 @@ The projectile indices are named constants in `ekansh.ts`: `const BLAST = 0, PAC
 - [ ] **Step 4:** Run `npm test && npm run build`. Expected: pass.
 - [ ] **Step 5:** Commit: `feat: Ekansh aerials to spec`.
 
-### Task 5: Specials
+### Task 4: Specials
 
 **Files:**
 - Modify: `src/characters/ekansh.ts`, `tests/fixtures/ekansh-doc.ts`, `tests/ekansh-frames.test.ts`, `src/render/hud.ts` (MOVE_NAMES)
@@ -198,7 +175,7 @@ The projectile indices are named constants in `ekansh.ts`: `const BLAST = 0, PAC
 - Pulse hitbox: `dhb(22, −4, 28, 44, 2.0, 3, 0, 30, 10, 3, 3, 0, { shieldstun: advStun(-32, 38, 3) })`, i.e. low set knockback.
 - `reflect: { from: 3, to: 22, x: f(16), y: f(-6), w: f(28), h: f(60), damageMul: 384, speedMul: 486 }`.
 
-**MOVE_NAMES additions:** `jab2: 'jab 2'`, `jab3: 'jab 3'`, `ftiltHi: 'forward tilt (up)'`, `ftiltLo: 'forward tilt (down)'`, `sspecialSmash: 'side special (smash)'`, `nspecialFire: 'neutral special'`.
+**MOVE_NAMES additions:** `jab2: 'jab 2'`, `jab3: 'jab 3'`, `sspecialSmash: 'side special (smash)'`, `nspecialFire: 'neutral special'`.
 
 - [ ] **Step 1:** Write the failing tests:
   - Compile Blast timing:
@@ -226,5 +203,5 @@ The projectile indices are named constants in `ekansh.ts`: `const BLAST = 0, PAC
 
 ## Self-review notes
 
-- **Doc coverage:** each move section of `ekansh.md` (jab, tilts, dash attack, smashes, aerials, four specials) maps to a table row in T2–T5. Grabs and throws are excluded by the owner. The keyboard angled tilt is the Part 1 deferral, in T1.
+- **Doc coverage:** each move section of `ekansh.md` (jab, tilts, dash attack, smashes, aerials, four specials) maps to a table row in T1–T4. Grabs and throws are excluded by the owner. Angled forward tilt was removed from the doc by the owner (2026-12-16).
 - **Builder calls**, where the doc gives words rather than numbers: boxes, angles, knockback, chain windows, thrust speed and duration, homing turn rate, packet speeds, the ftilt group choice, smash `chargeFrame`s.
