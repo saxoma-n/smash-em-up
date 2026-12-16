@@ -21,7 +21,7 @@ function fakeCtx(width = 1280, height = 720) {
 }
 
 test('renderer draws players, platforms, HUD and debug boxes without touching state', () => {
-  let s = createGame(['bruiser', 'bruiser', 'bruiser'], 3, 7)
+  let s = createGame(['tester', 'tester', 'tester'], 3, 7)
   const atk: FrameInput = { buttons: BTN.ATTACK, sx: 0, sy: 0 }
   let prev: FrameInput = NEUTRAL
   for (let i = 0; i < 90; i++) {
@@ -44,7 +44,7 @@ test('renderer draws players, platforms, HUD and debug boxes without touching st
 })
 
 test('HUD banner: winner, draw', () => {
-  const base = cloneState(createGame(['bruiser', 'bruiser'], 3, 1))
+  const base = cloneState(createGame(['tester', 'tester'], 3, 1))
   for (const [winner, text] of [[1, 'Player 2 wins!'], [-1, 'Draw!']] as const) {
     const { ctx, calls } = fakeCtx()
     drawHud(ctx, { ...base, over: true, winner })
@@ -56,7 +56,7 @@ test('HUD banner: winner, draw', () => {
 })
 
 test('world-space labels are sized in screen pixels (font divided by the camera scale)', () => {
-  const s = createGame(['bruiser', 'bruiser'], 3, 1)
+  const s = createGame(['tester', 'tester'], 3, 1)
   const { ctx, calls } = fakeCtx(1280, 720)
   const scale = gameCamera(focusView(MAIN_STAGE, s), 1280, 720).scale
   expect(scale).not.toBe(1) // so an unscaled label would render at the wrong size
@@ -67,7 +67,7 @@ test('world-space labels are sized in screen pixels (font divided by the camera 
 
 // A game with a gecko glob in flight.
 function withGlob() {
-  let s = createGame(['gecko', 'bruiser'], 1, 3, { training: true })
+  let s = createGame(['shooter', 'tester'], 1, 3, { training: true })
   const sp: FrameInput = { buttons: BTN.SPECIAL, sx: 0, sy: 0 }
   for (let i = 0; i < 90; i++) s = step(s, [NEUTRAL, NEUTRAL], [NEUTRAL, NEUTRAL])
   s = step(s, [sp, NEUTRAL], [NEUTRAL, NEUTRAL])
@@ -79,7 +79,7 @@ function withGlob() {
 test('projectiles are drawn at their position; F3 overlay outlines their hitbox', () => {
   const s = withGlob()
   const pr = s.projectiles[0]
-  const { w, h } = CHARACTERS.gecko.projectiles![0]
+  const { w, h } = CHARACTERS.shooter.projectiles![0]
   const arc = `arc(${toPx(pr.x)},${toPx(pr.y)},${toPx(w) / 2},0,${Math.PI * 2})`
   const box = `strokeRect(${toPx(pr.x - w / 2)},${toPx(pr.y - h / 2)},${toPx(w)},${toPx(h)})`
   const plain = fakeCtx(); drawGame(plain.ctx, s, MAIN_STAGE, false)
@@ -91,22 +91,22 @@ test('projectiles are drawn at their position; F3 overlay outlines their hitbox'
 })
 
 test('training HUD: both percents, last hit name and damage, no stock icons, no banner', () => {
-  const s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
-  s.players[1].percent = 16
-  s.lastHit = { attacker: 0, target: 1, move: 'fsmash', damage: 16 }
+  const s = createGame(['shooter', 'tester'], 1, 1, { training: true })
+  s.players[1].percent = 160
+  s.lastHit = { attacker: 0, target: 1, move: 'fsmash', damage: 160 }
   const stockIcon = (c: string) => c.startsWith('fillRect')
   const { ctx, calls } = fakeCtx()
   drawHud(ctx, s)
-  expect(calls.some(c => c.includes('Last hit: forward smash 16%'))).toBe(true)
-  expect(calls.some(c => c.startsWith('fillText(0%'))).toBe(true)
-  expect(calls.some(c => c.startsWith('fillText(16%'))).toBe(true)
+  expect(calls.some(c => c.includes('Last hit: forward smash 16.0%'))).toBe(true)
+  expect(calls.some(c => c.startsWith('fillText(0.0%'))).toBe(true)
+  expect(calls.some(c => c.startsWith('fillText(16.0%'))).toBe(true)
   expect(calls.filter(stockIcon)).toEqual([])
   expect(calls.some(c => c.includes('wins') || c.includes('Draw'))).toBe(false)
 
   const none = fakeCtx(); drawHud(none.ctx, { ...s, lastHit: null })
   expect(none.calls.some(c => c.includes('Last hit: -'))).toBe(true)
-  const raw = fakeCtx(); drawHud(raw.ctx, { ...s, lastHit: { attacker: 0, target: 1, move: 'mystery', damage: 3 } })
-  expect(raw.calls.some(c => c.includes('Last hit: mystery 3%'))).toBe(true)
+  const raw = fakeCtx(); drawHud(raw.ctx, { ...s, lastHit: { attacker: 0, target: 1, move: 'mystery', damage: 30 } })
+  expect(raw.calls.some(c => c.includes('Last hit: mystery 3.0%'))).toBe(true)
   // versus keeps stock icons and shows no last-hit line
   const vs = fakeCtx(); drawHud(vs.ctx, { ...s, training: false })
   expect(vs.calls.filter(stockIcon).length).toBe(2)
@@ -131,8 +131,8 @@ test('renderer never mutates state with projectiles live', () => {
 })
 
 test('attack limb: winds up behind, reaches each active hitbox, eases back, none when idle', () => {
-  const def = CHARACTERS.gecko
-  const p = createGame(['gecko', 'bruiser'], 1, 1).players[0]
+  const def = CHARACTERS.shooter
+  const p = createGame(['shooter', 'tester'], 1, 1).players[0]
   p.facing = 1
   expect(limbPoints(p, def)).toEqual([])
   const fs = def.moves.fsmash
@@ -162,7 +162,7 @@ test('attack limb: winds up behind, reaches each active hitbox, eases back, none
 
 test('fighters without a def or without art (unknown, prem, marco, ekansh) draw in every status without throwing', () => {
   const statuses = ['idle', 'run', 'jump', 'fall', 'attack', 'hitstun', 'shield', 'dodge', 'ledge'] as const
-  for (const id of ['nobody', 'prem', 'marco', 'ekansh', 'gecko', 'bruiser']) {
+  for (const id of ['nobody', 'prem', 'marco', 'ekansh', 'shooter', 'tester']) {
     for (const status of statuses) {
       const s = withGlob()
       s.players[0].charId = id // also owns the glob in flight
@@ -176,7 +176,7 @@ test('fighters without a def or without art (unknown, prem, marco, ekansh) draw 
 })
 
 test('attack visuals: swoosh on active frames, charge flare, burst ring, all without mutating state', () => {
-  const s = createGame(['gecko', 'bruiser'], 1, 1, { training: true })
+  const s = createGame(['shooter', 'tester'], 1, 1, { training: true })
   const p = s.players[0]
   const cases: [string, number, number][] = [['fsmash', 4, 20], ['fsmash', 15, 20], ['nair', 6, 0], ['dsmash', 8, 0]]
   for (const [moveId, statusFrame, charge] of cases) {

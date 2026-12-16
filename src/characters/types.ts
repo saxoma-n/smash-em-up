@@ -30,7 +30,7 @@ export interface HitboxDef {
   y: number
   w: number
   h: number
-  damage: number // whole percent added to the target
+  damage: number // tenths of a percent added to the target (17 = 1.7%)
   baseKb: number // launch speed at 0% (fixed-point px/frame, weight 100)
   kbGrowth: number // extra launch speed per 100% target damage (fixed-point px/frame, weight 100)
   angle: number // launch angle in degrees, facing right; 0 = forward, 90 = straight up
@@ -38,10 +38,12 @@ export interface HitboxDef {
   activeFrom: number
   activeTo: number
   group: number // multi-hit: a move hits each target at most once per group per move use (0 = single-hit)
+  shieldstun?: number // frames a shield hit stuns the defender; default shieldstunFor (sim/combat.ts)
+  pull?: true // instead of a launch, sets the target's velocity toward the box centre (sim/combat.ts PULL_MAX)
 }
 
 // Hit stats shared by hitboxes and projectiles (what knockback and hitstun read).
-export type HitStats = Pick<HitboxDef, 'damage' | 'baseKb' | 'kbGrowth' | 'angle' | 'hitstun'>
+export type HitStats = Pick<HitboxDef, 'damage' | 'baseKb' | 'kbGrowth' | 'angle' | 'hitstun' | 'shieldstun' | 'pull'>
 
 // One projectile type. Sizes, speeds and gravity are fixed-point; vx is facing right (mirrored by
 // facing at spawn); gravity is added to vy each frame; life is in frames.
@@ -53,6 +55,10 @@ export interface ProjectileDef extends HitStats {
   vy: number
   gravity: number
   life: number
+  // Fully charged size, speed and hit stats; an instance lerps base -> full by its power (0..256).
+  full?: { w: number; h: number; vx: number; damage: number; baseKb: number; kbGrowth: number }
+  decay?: { after: number; damage: number } // damage becomes decay.damage once it has flown more than `after` frames
+  homing?: { accel: number; maxVy: number } // vy steers toward the nearest opponent's body centre (FP per frame)
 }
 
 // One motion keyframe, active from statusFrame `frame` until the next key. vx/vy are fixed-point
@@ -66,7 +72,26 @@ export interface MoveDef {
   active: number // frames the move can hit
   endlag: number // recovery frames after the last active frame
   hitboxes: HitboxDef[]
-  landingLag?: number // aerials: lag frames when landing mid-move
+  landingLag?: number // lag frames when landing mid-move (status 'landing')
+  // Steerable thrust: on statusFrame from..to the player flies at `speed` (FP px/frame) along an angle
+  // (degrees, minAngle..90 above horizontal, facing-relative) that follows the stick, turning at most
+  // turnRate a frame; no gravity. Facing is set from the stick on the first frame (sim/physics.ts).
+  thrust?: { from: number; to: number; speed: number; minAngle: number; turnRate: number }
+  // Stored-charge special (on 'nspecial'): after `enter` frames it charges storedCharge one frame per
+  // frame up to max; SPECIAL fires fireMove, SHIELD stores (cancelFrames of lag), full stores and ends.
+  // Pressed with full charge, or in the air, it goes straight to fireMove (sim/moves.ts).
+  chargeSpecial?: { enter: number; max: number; fireMove: string; cancelFrames: number }
+  // Reflector: while statusFrame is in from..to, an opponent projectile overlapping the box (body
+  // centre offset, facing right, fixed-point) is turned around: it now belongs to this player, flies
+  // at |vx| * speedMul / 256 in this player's facing, and deals damage * damageMul / 256 (sim/combat.ts).
+  reflect?: { from: number; to: number; x: number; y: number; w: number; h: number; damageMul: number; speedMul: number }
+  // Held moves: while statusFrame === hold.frame and `button` is held, the move does not advance
+  // (minimum length = the move's own length; release plays the rest, e.g. the endlag).
+  hold?: { frame: number; button: number }
+  airStall?: { frames: number } // first use per airtime: vy = 0 and no gravity for `frames` frames
+  chain?: { next: string; from: number; to: number } // ATTACK pressed on statusFrame from..to cancels into next (jab chains)
+  freefall?: true // ending the move airborne leaves the player helpless ('freefall') until landing
+  freefallLandingLag?: number // landing lag out of that freefall (default 0)
   movable?: boolean // aerials: air drift still allowed while the move runs
   // Fires projectiles[kind] on statusFrame === frame from the body centre + (x, y) (facing right).
   spawn?: { frame: number; kind: number; x: number; y: number }
@@ -82,6 +107,8 @@ export interface MoveDef {
 }
 
 // Move ids selectMove can pick (moves.ts maps missing ones to fallbacks, e.g. fsmash -> smash -> ftilt).
+// Optional variants beyond these: jab2/jab3 (via chain), ftiltHi/ftiltLo (angled forward tilt) and
+// sspecialSmash (side special with a stick flick); each falls back to its base move.
 export const MOVE_IDS = ['jab', 'ftilt', 'utilt', 'dtilt', 'dashattack', 'fsmash', 'usmash', 'dsmash', 'nair', 'fair', 'bair', 'uair', 'dair', 'nspecial', 'sspecial', 'uspecial', 'dspecial'] as const
 
 export interface CharacterDef {

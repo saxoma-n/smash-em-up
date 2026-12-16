@@ -1,17 +1,17 @@
 import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import { toFixed } from '../src/sim/fixed'
-import { applyMovement } from '../src/sim/physics'
+import { applyJumpsquat, applyLag, applyMovement, JUMPSQUAT } from '../src/sim/physics'
 import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type PlayerState } from '../src/sim/types'
 
-const def = CHARACTERS.bruiser
+const def = CHARACTERS.tester
 const st = def.stats
 const inp = (buttons = 0, sx = 0, sy = 0): FrameInput => ({ buttons, sx, sy })
 
 function airborne(x = 0, y = toFixed(-50)): PlayerState {
-  const p = createGame(['bruiser', 'bruiser'], 3, 1).players[0]
+  const p = createGame(['tester', 'tester'], 3, 1).players[0]
   p.x = x; p.y = y
   return p
 }
@@ -26,9 +26,16 @@ function run(p: PlayerState, input: FrameInput, n: number, prev: FrameInput = in
   for (let i = 0; i < n; i++) { applyMovement(p, input, i === 0 ? prev : input, def, MAIN_STAGE); }
 }
 function press(p: PlayerState, buttons: number) { applyMovement(p, inp(buttons), NEUTRAL, def, MAIN_STAGE) }
+// A ground jump: the press enters jumpsquat, then JUMPSQUAT frames (jumpsquat before movement, as in
+// step) launch it; the player is airborne after the last of them, as one frame of an instant jump was.
+function groundJump(p: PlayerState) {
+  press(p, BTN.JUMP)
+  expect(p.status).toBe('jumpsquat')
+  for (let i = 0; i < JUMPSQUAT; i++) { applyJumpsquat(p, def); applyMovement(p, NEUTRAL, NEUTRAL, def, MAIN_STAGE) }
+}
 
 test('bruiser is registered with sane integer stats', () => {
-  expect(def.id).toBe('bruiser')
+  expect(def.id).toBe('tester')
   for (const v of Object.values(st)) expect(Number.isInteger(v)).toBe(true)
   expect(st.maxJumps).toBe(2)
 })
@@ -49,7 +56,7 @@ test('grounded player stays on main platform', () => {
 })
 
 test('spawned airborne player lands on the platform below it and gains its jumps', () => {
-  const p = createGame(['bruiser', 'bruiser'], 3, 1).players[0] // spawn x -180 px is above soft platform 1
+  const p = createGame(['tester', 'tester'], 3, 1).players[0] // spawn x -180 px is above soft platform 1
   expect(p.jumpsLeft).toBe(0)
   run(p, NEUTRAL, 120)
   expect(p.grounded).toBe(true); expect(p.onPlatform).toBe(1); expect(p.y).toBe(MAIN_STAGE.platforms[1].y)
@@ -80,7 +87,7 @@ test('releasing stick decelerates to exactly 0 (no drift)', () => {
 test('jump then double jump then no third jump', () => {
   const p = grounded(0)
   expect(p.jumpsLeft).toBe(st.maxJumps)
-  press(p, BTN.JUMP)
+  groundJump(p)
   expect(p.grounded).toBe(false); expect(p.vy).toBeLessThan(0); expect(p.jumpsLeft).toBe(st.maxJumps - 1); expect(p.status).toBe('jump')
   run(p, NEUTRAL, 5)
   press(p, BTN.JUMP)
@@ -95,7 +102,7 @@ test('jump then double jump then no third jump', () => {
 
 test('a full hop lasts about 40 frames and peaks near 3 character heights', () => {
   const p = grounded(0)
-  press(p, BTN.JUMP)
+  groundJump(p)
   let frames = 1; let apex = p.y
   while (!p.grounded && frames < 200) { run(p, NEUTRAL, 1); frames++; apex = Math.min(apex, p.y) }
   expect(frames).toBeGreaterThanOrEqual(36); expect(frames).toBeLessThanOrEqual(44)
@@ -104,7 +111,7 @@ test('a full hop lasts about 40 frames and peaks near 3 character heights', () =
 
 test('holding jump does not re-trigger (edge only)', () => {
   const p = grounded(0)
-  press(p, BTN.JUMP)
+  groundJump(p)
   run(p, inp(BTN.JUMP), 10)
   expect(p.jumpsLeft).toBe(st.maxJumps - 1)
   run(p, inp(BTN.JUMP), 200)
@@ -216,20 +223,19 @@ test('airborne attack: movable aerial drifts, non-movable move does not; gravity
   expect(b.jumpsLeft).toBe(1); expect(b.vy).toBe(2 * st.gravity)
 })
 
-test('landing during an aerial cuts the move to landingLag frames with no hitbox left', () => {
+test('landing during an aerial ends the move in landingLag frames of landing lag, no hitbox left', () => {
   const nair = def.moves.nair
   const len = nair.startup + nair.active + nair.endlag
   const p = airborne(0, -toFixed(2))
   p.vy = toFixed(4); p.status = 'attack'; p.moveId = 'nair'; p.statusFrame = nair.startup // active
   run(p, NEUTRAL, 1)
-  expect(p.grounded).toBe(true); expect(p.status).toBe('attack')
-  expect(p.statusFrame).toBe(len - nair.landingLag!)
-  expect(p.statusFrame).toBeGreaterThanOrEqual(nair.startup + nair.active)
-  // Late in the move: landing never extends it.
+  expect(p.grounded).toBe(true); expect(p.status).toBe('landing')
+  expect(p.lag).toBe(nair.landingLag); expect(p.moveId).toBe(null)
+  // Late in the move: landing lag is still the fixed landingLag (the docs' convention).
   const q = airborne(0, -toFixed(2))
   q.vy = toFixed(4); q.status = 'attack'; q.moveId = 'nair'; q.statusFrame = len - 2
   run(q, NEUTRAL, 1)
-  expect(q.statusFrame).toBe(len - 2)
+  expect(q.status).toBe('landing'); expect(q.lag).toBe(nair.landingLag)
 })
 
 test('sliding off the ground while shielding drops the shield status', () => {
@@ -301,7 +307,7 @@ test('landing lag of a movable aerial: no run acceleration or turning on the gro
   const p = airborne(0, -toFixed(2))
   p.vy = toFixed(4); p.facing = 1; p.status = 'attack'; p.moveId = 'nair'; p.statusFrame = nair.startup
   run(p, NEUTRAL, 1) // lands: landing lag starts
-  expect(p.grounded).toBe(true); expect(p.status).toBe('attack'); expect(p.vx).toBe(0)
-  run(p, inp(BTN.LEFT), nair.landingLag! - 1)
-  expect(p.vx).toBe(0); expect(p.facing).toBe(1); expect(p.status).toBe('attack')
+  expect(p.grounded).toBe(true); expect(p.status).toBe('landing'); expect(p.vx).toBe(0)
+  for (let i = 0; i < nair.landingLag! - 1; i++) { applyLag(p); applyMovement(p, inp(BTN.LEFT), inp(BTN.LEFT), def, MAIN_STAGE) }
+  expect(p.vx).toBe(0); expect(p.facing).toBe(1); expect(p.status).toBe('landing')
 })

@@ -2,7 +2,7 @@ import type { CharacterDef, HitStats } from '../characters/types'
 import { breakShield } from './defense'
 import { FP, fmul } from './fixed'
 import { activeHitboxes, CHARGE_MAX } from './moves'
-import { projectileDef } from './projectiles'
+import { projectileDef, projectileStats } from './projectiles'
 import type { Stage } from './stage'
 import { cosFP, sinFP } from './trig'
 import type { GameState, PlayerState } from './types'
@@ -22,14 +22,26 @@ import type { GameState, PlayerState } from './types'
 // acts again on the 60th frame after the KO.
 export const RESPAWN_FRAMES = 60
 export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
-export const ARMOR_BREAK = 20 // damage armor absorbs in one move use before it breaks
+export const PULL_MAX = 768 // fastest pull (MoveDef hitbox pull), fixed-point px/frame (3 px/frame)
+export const ARMOR_BREAK = 200 // tenths of a percent: damage armor absorbs in one move use before it breaks
 export const ARMOR_BREAK_STUN = 20 // extra hitstun frames on the hit that breaks armor
 
-// Launch speed (fixed-point px/frame) for a target at `percent` (before this hit's damage).
+// Hit freeze in frames for a hit of damageTenths: 3 + 1 per 2.5%, 3..15 (rules.md: 3 to 15 frames).
+export function hitlagFor(damageTenths: number): number {
+  return Math.min(15, Math.max(3, 3 + Math.floor(damageTenths / 25)))
+}
+
+// Shield stun of a hit: its explicit shieldstun, else about 0.8 frames per percent + 2.
+// Shield advantage after a hit on doc frame h of a T-frame move is shieldstun - (T - h).
+export function shieldstunFor(hb: HitStats): number {
+  return hb.shieldstun ?? Math.floor((hb.damage * 8) / 100) + 2
+}
+
+// Launch speed (fixed-point px/frame) for a target at `percent` tenths (before this hit's damage).
 // baseKb at 0%, plus kbGrowth per 100% at weight 100; weight divides only the growth term, so
 // heavier fighters fly less at high percent and the result is never below baseKb.
 export function knockback(percent: number, weight: number, hb: HitStats): number {
-  return hb.baseKb + Math.floor((hb.kbGrowth * percent) / weight)
+  return hb.baseKb + Math.floor((hb.kbGrowth * percent) / (weight * 10))
 }
 
 // Hitstun grows with launch strength: the hitbox's base frames plus 1 frame per 0.5 px/frame
@@ -63,7 +75,17 @@ export function hitKey(target: number, group: number): number {
 
 // shielded is read before any hit applies, so a shield broken this frame still absorbs every
 // hit of the frame (order-independent). facing is the launch direction (attacker's or projectile's).
-interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean }
+interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean; ex: number; ey: number; bx: number; by: number }
+
+// Centre of the overlap of two boxes (centre + full size), per axis.
+function overlapCentre(a: number, aw: number, b: number, bw: number): number {
+  return (Math.max(a - (aw >> 1), b - (bw >> 1)) + Math.min(a + (aw >> 1), b + (bw >> 1))) >> 1
+}
+
+// Launch angle with facing applied, 0..359.
+function worldAngle(angle: number, facing: 1 | -1): number {
+  return facing === 1 ? angle : (540 - angle) % 360
+}
 
 // Detects all hits from the pre-frame state, then applies them, so the result does not depend on
 // player order (a player hit this frame still lands its own active hitbox; knockback uses each
@@ -78,6 +100,7 @@ interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 |
 // frame, launches along its own facing, and is removed after the hits apply if it hit anything
 // (a shield included), so it can never reach a player behind a shield on a later frame.
 export function resolveHits(state: GameState, defs: Record<string, CharacterDef>): void {
+  reflectProjectiles(state, defs)
   const hits: Hit[] = []
   for (const attacker of state.players) {
     if (outOfPlay(attacker)) continue
@@ -92,32 +115,54 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       // First listed hitbox whose group has not hit this target wins (lower index = higher priority).
       const box = boxes.find(b => !attacker.hitIds.includes(hitKey(target.id, b.group)) && overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
       if (!box) continue
+      const bx = attacker.x + attacker.facing * box.x
+      const ex = overlapCentre(bx, box.w, target.x, ts.width)
+      const ey = overlapCentre(acy + box.y, box.h, tcy, ts.height)
       const hb = charged(box, attacker.charge)
       // Recorded before any hit applies, so an attacker interrupted by a same-frame hit ends with
       // empty hitIds whatever the player order.
       attacker.hitIds.push(hitKey(target.id, box.group))
-      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield' })
+      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield', ex, ey, bx, by: acy + box.y })
     }
   }
   const spent = new Set<number>() // indexes of projectiles that hit something this frame
   state.projectiles.forEach((pr, i) => {
-    const pd = projectileDef(state, pr, defs)
+    const def = projectileDef(state, pr, defs)
+    const pd = projectileStats(def, pr)
     for (const target of state.players) {
       if (target.id === pr.owner || outOfPlay(target) || target.invuln > 0) continue
       const ts = defs[target.charId].stats
-      if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, target.y - (ts.height >> 1), ts.width, ts.height)) continue
-      hits.push({ attacker: pr.owner, move: pd.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield' })
+      const tcy = target.y - (ts.height >> 1)
+      if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, tcy, ts.width, ts.height)) continue
+      hits.push({ attacker: pr.owner, move: def.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield',
+        ex: overlapCentre(pr.x, pd.w, target.x, ts.width), ey: overlapCentre(pr.y, pd.h, tcy, ts.height), bx: pr.x, by: pr.y })
       spent.add(i)
     }
   })
   // lastHit reports one of this frame's unshielded hits, chosen independently of player order:
   // highest target id, then highest attacker id, then projectile hits (in array order) over melee.
   let lastRank = -1
-  for (const { attacker, move, projectile, facing, target, hb, kb, shielded } of hits) {
+  // Events are emitted in an order independent of player order: by target, then attacker, melee
+  // before projectiles (in array order).
+  const evs = hits.map(h => ({ rank: h.target.id * 32 + h.attacker * 2 + (h.projectile ? 1 : 0),
+    e: { kind: h.shielded ? 'shield' as const : 'hit' as const, x: h.ex, y: h.ey, attacker: h.attacker, target: h.target.id, damage: h.hb.damage, angle: h.hb.pull ? 0 : worldAngle(h.hb.angle, h.facing) } }))
+  evs.sort((a, b) => a.rank - b.rank)
+  for (const { e } of evs) state.events.push(e)
+  for (const { attacker, move, projectile, facing, target, hb, kb, shielded, bx, by } of hits) {
+    // Hitlag: a melee hit (body or shield) freezes attacker and target; a projectile body hit freezes
+    // only the target; a projectile shield hit freezes nobody (the doc's projectile shield advantage
+    // assumes no freeze). Several hits on a frame keep the largest.
+    const hl = hitlagFor(hb.damage)
+    if (!projectile) {
+      const a = state.players[attacker]
+      a.hitlag = Math.max(a.hitlag, hl)
+      target.hitlag = Math.max(target.hitlag, hl)
+    } else if (!shielded) target.hitlag = Math.max(target.hitlag, hl)
     if (shielded) {
       // A shield takes no knockback and no percent; it loses one shield HP (256) per percent of
       // damage, and breaks (60-frame stun, see defense.ts) when it reaches 0.
-      target.shield -= hb.damage * FP
+      target.shieldstun = shieldstunFor(hb)
+      target.shield -= Math.floor((hb.damage * FP) / 10)
       if (target.shield <= 0) breakShield(target)
       continue
     }
@@ -131,11 +176,26 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     const rank = target.id * 32 + attacker * 2 + (projectile ? 1 : 0)
     if (rank >= lastRank) { lastRank = rank; state.lastHit = { attacker, move, target: target.id, damage: hb.damage } }
     if (armored && !broke) continue
+    if (hb.pull) {
+      // Pull: velocity toward the hitbox centre (a quarter of the gap per frame, capped), base hitstun.
+      const clamp = (v: number) => Math.max(-PULL_MAX, Math.min(PULL_MAX, v)) + 0
+      target.vx = clamp((bx - target.x) >> 2)
+      target.vy = clamp((by - (target.y - (defs[target.charId].stats.height >> 1))) >> 2)
+      if (target.vy < 0) { target.grounded = false; target.onPlatform = -1 }
+      target.stallLeft = 0 // a hit ends an air stall
+      target.hitstun = hb.hitstun
+      target.status = 'hitstun'
+      target.statusFrame = 0
+      target.moveId = null
+      target.hitIds = []
+      continue
+    }
     target.vx = facing * fmul(kb, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
     target.vy = -fmul(kb, sinFP(hb.angle)) + 0
     // Launching must leave the ground, or physics would glue the target back to the platform.
     target.grounded = false
     target.onPlatform = -1
+    target.stallLeft = 0 // a hit ends an air stall, so it cannot cancel the launch
     target.hitstun = hitstunFor(hb, kb) + (broke ? ARMOR_BREAK_STUN : 0)
     target.status = 'hitstun'
     target.statusFrame = 0
@@ -145,8 +205,35 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
   if (spent.size > 0) state.projectiles = state.projectiles.filter((_, i) => !spent.has(i))
 }
 
+// Reflectors (MoveDef.reflect), before hit detection: each projectile (array order) meeting the
+// active reflect box of a player other than its owner (first in index order) is turned around: it
+// now belongs to that player and flies in their facing at |vx| * speedMul, with its damage multiplier
+// times damageMul. Being the new owner, the reflector cannot be hit by it.
+export function reflectProjectiles(state: GameState, defs: Record<string, CharacterDef>): void {
+  for (const pr of state.projectiles) {
+    const pd = projectileStats(projectileDef(state, pr, defs), pr)
+    for (const p of state.players) {
+      if (p.id === pr.owner || outOfPlay(p) || p.status !== 'attack' || p.moveId === null) continue
+      const def = defs[p.charId]
+      const r = def.moves[p.moveId]?.reflect
+      if (!r || p.statusFrame < r.from || p.statusFrame > r.to) continue
+      if (!overlaps(p.x + p.facing * r.x, p.y - (def.stats.height >> 1) + r.y, r.w, r.h, pr.x, pr.y, pd.w, pd.h)) continue
+      state.events.push({ kind: 'reflect', x: pr.x, y: pr.y, attacker: p.id, target: pr.owner, damage: 0, angle: 0 })
+      pr.owner = p.id
+      pr.facing = p.facing
+      pr.vx = p.facing * fmul(Math.abs(pr.vx), r.speedMul) + 0
+      pr.dmgScale = fmul(pr.dmgScale, r.damageMul)
+      pr.reflected++
+      break
+    }
+  }
+}
+
 // Per-frame countdowns (step calls this once per player per frame).
-export function tickTimers(p: PlayerState): void {
+// shieldHit: the player's shield was hit this frame, so its fresh shield stun is not counted yet
+// (shield stun s then blocks exactly the next s unfrozen frames).
+export function tickTimers(p: PlayerState, shieldHit = false): void {
+  if (p.shieldstun > 0 && !shieldHit) p.shieldstun--
   if (p.hitstun > 0) {
     p.hitstun--
     if (p.hitstun === 0 && p.status === 'hitstun') {
@@ -177,16 +264,23 @@ function outsideBlast(p: PlayerState, stage: Stage): boolean {
 export function checkKOs(state: GameState, stage: Stage): void {
   for (const p of state.players) {
     if (outOfPlay(p) || !outsideBlast(p, stage)) continue
+    state.events.push({ kind: 'ko', x: p.x, y: p.y, attacker: -1, target: p.id, damage: 0, angle: 0 })
     state.projectiles = state.projectiles.filter(pr => pr.owner !== p.id)
     if (!state.training) p.stocks-- // training: KOs are free
     p.percent = 0
     p.vx = 0
     p.vy = 0
     p.hitstun = 0
+    p.hitlag = 0
+    p.shieldstun = 0
+    p.lag = 0
     p.invuln = 0
     p.moveId = null
     p.hitIds = []
     p.upSpecialUsed = 0
+    p.airStallUsed = 0
+    p.stallLeft = 0
+    p.storedCharge = 0
     p.statusFrame = 0
     p.grounded = false
     p.onPlatform = -1

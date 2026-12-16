@@ -1,6 +1,6 @@
-import { toFixed } from '../sim/fixed'
-import { hb } from './build'
-import type { CharacterDef } from './types'
+import { toFixed } from '../../src/sim/fixed'
+import { hb } from '../../src/characters/build'
+import type { CharacterDef } from '../../src/characters/types'
 
 const f = toFixed
 
@@ -8,9 +8,9 @@ const f = toFixed
 // with fast ground pokes and strong but slow smashes. All numbers are first estimates, tunable
 // by feel against benchmark frame data; none are copied from any real character.
 // 30x44 px, so the centre is 15 px from either side and 22 px above the feet.
-export const GECKO: CharacterDef = {
-  id: 'gecko',
-  name: 'Gecko',
+export const SHOOTER: CharacterDef = {
+  id: 'shooter',
+  name: 'Shooter',
   color: '#5fbf5a',
   stats: {
     runSpeed: 576, // 2.25 px/f
@@ -114,6 +114,6 @@ export const GECKO: CharacterDef = {
   },
   projectiles: [
     // Arcing glob: ~4.5 px/f forward, tossed up, falls back under light gravity.
-    { move: 'nspecial', w: f(14), h: f(14), vx: f(4.5), vy: f(-2.5), gravity: f(0.12), life: 80, damage: 7, baseKb: f(2.5), kbGrowth: f(3), angle: 40, hitstun: 12 },
+    { move: 'nspecial', w: f(14), h: f(14), vx: f(4.5), vy: f(-2.5), gravity: f(0.12), life: 80, damage: 70, baseKb: f(2.5), kbGrowth: f(3), angle: 40, hitstun: 12 },
   ],
 }

@@ -6,7 +6,7 @@ import { checksum, cloneState, createGame } from '../src/sim/state'
 import { step } from '../src/sim/step'
 import { BTN, NEUTRAL, type FrameInput, type GameState } from '../src/sim/types'
 
-const st = CHARACTERS.bruiser.stats
+const st = CHARACTERS.tester.stats
 const f = toFixed
 const inp = (buttons = 0, sx = 0, sy = 0): FrameInput => ({ buttons, sx, sy })
 const neutral = (n: number) => Array.from({ length: n }, () => NEUTRAL)
@@ -85,7 +85,7 @@ interface Stats { hits: number; stocksLost: number; ledge: number; shield: numbe
 // Plays a scripted match and records every frame's inputs. Also counts what happened.
 function record(n: number, frames: number, seed: number, stocks = 4) {
   const r = lcg(seed)
-  let s = createGame(Array(n).fill('bruiser'), stocks, seed)
+  let s = createGame(Array(n).fill('tester'), stocks, seed)
   let prev = neutral(n)
   const log: FrameInput[][] = []
   const stats: Stats = { hits: 0, stocksLost: 0, ledge: 0, shield: 0, dodge: 0, respawns: 0 }
@@ -117,11 +117,11 @@ function replay(s0: GameState, log: FrameInput[][], from = 0, to = log.length) {
   return { s, sums }
 }
 
-const SEED = 2 // chosen for a match with several ledge grabs (6), not just one
+const SEED = 3 // chosen for a match with several ledge grabs (6), not just one (re-chosen when landing lag became a status)
 const LONG = record(4, 2000, SEED)
 
 test('step does not mutate its input state', () => {
-  const s = createGame(['bruiser', 'bruiser', 'bruiser', 'bruiser'], 3, 1)
+  const s = createGame(['tester', 'tester', 'tester', 'tester'], 3, 1)
   let cur = s
   for (let k = 0; k < 300; k++) {
     const before = checksum(cur); const copy = cloneState(cur)
@@ -148,7 +148,7 @@ test('the scripted match is not vacuous: hits land, stocks are lost, shields, do
 })
 
 test('same seed + same input log -> identical checksum on every frame (2 runs, 2000 frames, scripted inputs for 4 players)', () => {
-  const g = () => createGame(['bruiser', 'bruiser', 'bruiser', 'bruiser'], 4, SEED)
+  const g = () => createGame(['tester', 'tester', 'tester', 'tester'], 4, SEED)
   const a = replay(g(), LONG.log)
   const b = replay(g(), LONG.log)
   expect(a.sums).toHaveLength(2000)
@@ -161,7 +161,7 @@ test('same seed + same input log -> identical checksum on every frame (2 runs, 2
 })
 
 test('snapshot restore: run 500 frames, clone at 250, resume from clone -> same final checksum', () => {
-  const s0 = createGame(['bruiser', 'bruiser', 'bruiser', 'bruiser'], 4, SEED)
+  const s0 = createGame(['tester', 'tester', 'tester', 'tester'], 4, SEED)
   const first = replay(s0, LONG.log, 0, 250)
   const snap = cloneState(first.s)
   const full = replay(first.s, LONG.log, 250, 500)
@@ -172,7 +172,7 @@ test('snapshot restore: run 500 frames, clone at 250, resume from clone -> same 
 })
 
 test('JSON round trip of state mid-match resumes identically', () => {
-  const s0 = createGame(['bruiser', 'bruiser', 'bruiser', 'bruiser'], 4, SEED)
+  const s0 = createGame(['tester', 'tester', 'tester', 'tester'], 4, SEED)
   for (const at of [250, 777, 1500]) {
     const mid = replay(s0, LONG.log, 0, at).s
     const rt = JSON.parse(JSON.stringify(mid)) as GameState
@@ -185,7 +185,7 @@ test('JSON round trip of state mid-match resumes identically', () => {
 })
 
 test('step throws on wrong input count', () => {
-  const s = createGame(['bruiser', 'bruiser', 'bruiser'], 3, 1)
+  const s = createGame(['tester', 'tester', 'tester'], 3, 1)
   expect(() => step(s, neutral(2), neutral(3))).toThrow()
   expect(() => step(s, neutral(4), neutral(3))).toThrow()
   expect(() => step(s, neutral(3), neutral(2))).toThrow()
@@ -203,7 +203,7 @@ function badNumbers(v: unknown, path = 'state', out: string[] = []): string[] {
 test('no NaN or non-integer in any numeric state field after 5000 random-input frames', () => {
   // Scripted bot plus pure random input on player 3, with lots of stocks so the match runs long.
   const r = lcg(12345)
-  let s = createGame(['bruiser', 'bruiser', 'bruiser', 'bruiser'], 99, 3)
+  let s = createGame(['tester', 'tester', 'tester', 'tester'], 99, 3)
   let prev = neutral(4)
   for (let k = 0; k < 5000; k++) {
     const inputs = s.players.map((_, i) => (i === 3 ? inp(r(256), r(255) - 127, r(255) - 127) : botInput(s, i, prev[i], r)))
@@ -216,7 +216,7 @@ test('no NaN or non-integer in any numeric state field after 5000 random-input f
 })
 
 test('over: step returns an unchanged clone and does not advance the frame', () => {
-  const s = createGame(['bruiser', 'bruiser'], 1, 1)
+  const s = createGame(['tester', 'tester'], 1, 1)
   s.over = true; s.winner = 0
   const next = step(s, neutral(2), neutral(2))
   expect(next).toEqual(s); expect(next).not.toBe(s); expect(next.frame).toBe(0)
@@ -224,7 +224,7 @@ test('over: step returns an unchanged clone and does not advance the frame', () 
 
 // Puts player 0 hanging on the main platform's left ledge, others parked far away on the stage.
 function hanging(): GameState {
-  const s = createGame(['bruiser', 'bruiser'], 3, 1)
+  const s = createGame(['tester', 'tester'], 3, 1)
   const [p, q] = s.players
   Object.assign(q, { x: f(200), y: 0, grounded: true, onPlatform: 0, status: 'idle', jumpsLeft: 2 })
   Object.assign(p, { x: main.x1 - (st.width >> 1), y: main.y + st.height, grounded: false, onPlatform: -1, status: 'ledge', jumpsLeft: 2, facing: 1, vx: 0, vy: 0 })
@@ -243,7 +243,7 @@ test('defense runs before movement: JUMP from the ledge releases and jumps on th
 })
 
 test('a player waiting to respawn is parked: no defense, moves or movement, but timers tick', () => {
-  const s = createGame(['bruiser', 'bruiser'], 3, 1)
+  const s = createGame(['tester', 'tester'], 3, 1)
   const p = s.players[0]
   p.respawn = 5
   const x = p.x; const y = p.y
@@ -259,7 +259,7 @@ test('a player waiting to respawn is parked: no defense, moves or movement, but 
 })
 
 test('dead players are skipped entirely', () => {
-  const s = createGame(['bruiser', 'bruiser', 'bruiser'], 3, 1)
+  const s = createGame(['tester', 'tester', 'tester'], 3, 1)
   Object.assign(s.players[2], { status: 'dead', stocks: 0, x: f(1000), y: f(1000), invuln: 3, hitstun: 2 })
   const before = JSON.stringify(s.players[2])
   const next = step(s, [NEUTRAL, NEUTRAL, inp(BTN.JUMP | BTN.ATTACK)], neutral(3))
@@ -267,7 +267,7 @@ test('dead players are skipped entirely', () => {
 })
 
 test('step runs moves: ATTACK starts a jab on the frame it is pressed, and advances each frame', () => {
-  let s = createGame(['bruiser', 'bruiser'], 3, 1)
+  let s = createGame(['tester', 'tester'], 3, 1)
   for (let k = 0; k < 120; k++) s = step(s, neutral(2), neutral(2)) // land
   expect(s.players[0].grounded).toBe(true)
   s = step(s, [inp(BTN.ATTACK), NEUTRAL], neutral(2))
@@ -278,7 +278,7 @@ test('step runs moves: ATTACK starts a jab on the frame it is pressed, and advan
 })
 
 test('falling beside the solid slab while holding toward it still grabs the ledge', () => {
-  let s = createGame(['bruiser', 'bruiser'], 3, 1)
+  let s = createGame(['tester', 'tester'], 3, 1)
   Object.assign(s.players[1], { x: f(200), y: 0, grounded: true, onPlatform: 0, status: 'idle', jumpsLeft: 2 })
   Object.assign(s.players[0], { x: main.x1 - f(30), y: f(10), vx: 0, vy: 0, grounded: false, onPlatform: -1, status: 'fall', jumpsLeft: 1 })
   const R = [inp(BTN.RIGHT), NEUTRAL]

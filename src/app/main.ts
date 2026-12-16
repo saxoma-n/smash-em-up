@@ -14,7 +14,7 @@ const canvas = document.getElementById('game') as HTMLCanvasElement
 const ctx = canvas.getContext('2d')!
 
 // Training: the local player (P1, keyboard) against a standing dummy (P2); both picked in the corner.
-const picks = ['gecko', 'bruiser']
+const picks = ['ekansh', 'marco']
 let state = createGame(picks, 1, Date.now() >>> 0, { training: true })
 const picker = document.getElementById('picker')!
 picks.forEach((id, i) => {

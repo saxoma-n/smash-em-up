@@ -8,7 +8,7 @@ import { MAIN_STAGE } from '../src/sim/stage'
 import { checksum, cloneState, createGame } from '../src/sim/state'
 import { NEUTRAL, type GameState, type PlayerState } from '../src/sim/types'
 
-const def = CHARACTERS.bruiser
+const def = CHARACTERS.tester
 const jab = def.moves.jab
 const jabBox = jab.hitboxes[0]
 const f = toFixed
@@ -19,7 +19,7 @@ function hb(over: Partial<HitboxDef> = {}): HitboxDef {
 
 // Two grounded players on the main platform; p0 at x0 facing right, p1 at x1 facing left.
 function duel(x0 = 0, x1 = f(26), n = 2): GameState {
-  const g = createGame(Array(n).fill('bruiser'), 3, 1)
+  const g = createGame(Array(n).fill('tester'), 3, 1)
   g.players.forEach((p, i) => {
     p.x = i === 0 ? x0 : i === 1 ? x1 : f(-250) + i * f(10); p.y = 0
     p.grounded = true; p.onPlatform = 0; p.jumpsLeft = 2; p.status = 'idle'
@@ -36,9 +36,9 @@ function jabActive(p: PlayerState) {
 test('knockback increases with percent, decreases with weight, never below baseKb', () => {
   const h = hb()
   expect(knockback(0, 100, h)).toBe(h.baseKb)
-  expect(knockback(100, 100, h)).toBe(h.baseKb + h.kbGrowth) // kbGrowth is per 100%, weight 100
+  expect(knockback(1000, 100, h)).toBe(h.baseKb + h.kbGrowth) // kbGrowth is per 100% (1000 tenths), weight 100
   let last = -1
-  for (let pct = 0; pct <= 300; pct += 7) {
+  for (let pct = 0; pct <= 3000; pct += 70) {
     const k = knockback(pct, 100, h)
     expect(Number.isInteger(k)).toBe(true)
     expect(k).toBeGreaterThanOrEqual(last)
@@ -325,7 +325,7 @@ test('launch velocities never produce -0 (JSON round trip stays equal)', () => {
   const [a, t] = g.players
   a.facing = -1
   a.status = 'attack'; a.moveId = 'test90'; a.statusFrame = 0
-  const defs = { bruiser: { ...def, moves: { ...def.moves, test90: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 90 })] } } } }
+  const defs = { tester: { ...def, moves: { ...def.moves, test90: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 90 })] } } } }
   resolveHits(g, defs)
   expect(t.status).toBe('hitstun')
   expect(Object.is(t.vx, 0)).toBe(true)
@@ -335,7 +335,7 @@ test('launch velocities never produce -0 (JSON round trip stays equal)', () => {
   const g2 = duel()
   const [a2, t2] = g2.players
   a2.status = 'attack'; a2.moveId = 'test0'; a2.statusFrame = 0
-  const defs2 = { bruiser: { ...def, moves: { ...def.moves, test0: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 0 })] } } } }
+  const defs2 = { tester: { ...def, moves: { ...def.moves, test0: { startup: 0, active: 1, endlag: 0, hitboxes: [hb({ x: f(26), y: 0, w: f(30), h: f(30), angle: 0 })] } } } }
   resolveHits(g2, defs2)
   expect(t2.status).toBe('hitstun')
   expect(Object.is(t2.vy, 0)).toBe(true)
@@ -346,7 +346,7 @@ test('launch velocities never produce -0 (JSON round trip stays equal)', () => {
 const mbox = (group: number, from: number, to = from, damage = 2) =>
   hb({ w: f(80), h: f(80), damage, group, activeFrom: from, activeTo: to })
 function withMulti(hitboxes: HitboxDef[]): Record<string, typeof def> {
-  return { bruiser: { ...def, moves: { ...def.moves, multi: { startup: 1, active: 3, endlag: 2, hitboxes } } } }
+  return { tester: { ...def, moves: { ...def.moves, multi: { startup: 1, active: 3, endlag: 2, hitboxes } } } }
 }
 // Runs `frames` frames of 'multi' (resolve, re-pin the target, advance), starting the move first.
 function runMulti(g: GameState, defs: Record<string, typeof def>, frames: number) {
@@ -355,7 +355,7 @@ function runMulti(g: GameState, defs: Record<string, typeof def>, frames: number
   for (let i = 0; i < frames; i++) {
     resolveHits(g, defs)
     t.x = f(26); t.y = 0; t.vx = 0; t.vy = 0
-    advanceMove(a, defs.bruiser)
+    advanceMove(a, defs.tester)
   }
 }
 
@@ -395,4 +395,29 @@ test('hit keys never carry into the next move use (multi-hit re-hit across moves
   expect(a.status).not.toBe('attack'); expect(a.hitIds).toEqual([])
   runMulti(g, defs, 4)
   expect(t.percent).toBe(12)
+})
+
+test('hb stores damage in tenths of a percent', async () => {
+  const { hb: build } = await import('../src/characters/build')
+  expect(build(0, 0, 1, 1, 1.7, 0, 0, 0, 0, 0, 0).damage).toBe(17)
+})
+
+test('knockback reads percent in tenths', () => {
+  const h = hb()
+  expect(knockback(1000, 100, h)).toBe(h.baseKb + h.kbGrowth) // 100.0% at weight 100
+})
+
+test('a 2.5% hit adds 25 tenths and costs 640 shield units', () => {
+  const g = duel()
+  const box = hb({ x: f(26), w: f(30), h: f(30), damage: 25 })
+  const defs = { tester: { ...def, moves: { ...def.moves, t: { startup: 0, active: 1, endlag: 0, hitboxes: [box] } } } }
+  startMove(g.players[0], 't', NEUTRAL)
+  resolveHits(g, defs)
+  expect(g.players[1].percent).toBe(25)
+  const s = duel()
+  s.players[1].status = 'shield'
+  const before = s.players[1].shield
+  startMove(s.players[0], 't', NEUTRAL)
+  resolveHits(s, defs)
+  expect(before - s.players[1].shield).toBe(640)
 })

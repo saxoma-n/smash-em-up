@@ -1,8 +1,8 @@
 import { CHARACTERS, type CharacterDef } from '../characters'
 import { checkKOs, resolveHits, tickTimers } from './combat'
 import { applyDefense } from './defense'
-import { advanceMove, selectMove, startMove } from './moves'
-import { applyMovement } from './physics'
+import { advanceMove, chainMove, selectMove, startMove } from './moves'
+import { applyJumpsquat, applyLag, applyMovement } from './physics'
 import { spawnProjectiles, stepProjectiles } from './projectiles'
 import { MAIN_STAGE, type Stage } from './stage'
 import { cloneState } from './state'
@@ -12,10 +12,10 @@ import type { FrameInput, GameState } from './types'
 // inputs[i] / prevInputs[i] are player i's input this frame and last frame (edges are read from
 // the pair). defs maps charId to character data (tests pass synthetic characters). Order, players
 // always in index order and projectiles in array order:
-//   1. per player: defense -> move advance/select -> movement
+//   1. per player: defense -> jumpsquat -> landing lag -> move advance/select -> movement (a player in hitlag only counts it down)
 //      (skipped for dead players and for players waiting to respawn, who stay parked at spawn)
 //   2. spawnProjectiles -> stepProjectiles -> resolveHits (players, then projectiles) -> checkKOs
-//   3. tickTimers for every player that is not dead
+//   3. tickTimers for every player that is not dead and was not frozen this frame
 //   4. frame++
 // Defense must run before movement: a ledge JUMP is released by defense and jumped by physics on
 // the same frame, and invulnerability set by defense is read by resolveHits before tickTimers.
@@ -28,26 +28,39 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
   }
   const s = cloneState(state)
   if (s.over) return s
+  s.events = []
 
+  const frozen: boolean[] = []
   for (let i = 0; i < n; i++) {
     const p = s.players[i]
     if (p.status === 'dead' || p.respawn > 0) continue
+    // Hitlag: frozen in place (no defense, move, movement or timers); hitboxes stay live in resolveHits.
+    if (p.hitlag > 0) { p.hitlag--; frozen[i] = true; continue }
     const def = defs[p.charId]
+    const chargeBefore = p.storedCharge
     const input = inputs[i]
     const prev = prevInputs[i]
     applyDefense(p, input, prev, def, stage, s.players)
+    applyJumpsquat(p, def)
+    applyLag(p)
     // A running move advances; one that ends this frame frees the player to start the next.
-    if (p.status === 'attack') advanceMove(p, def, input)
+    if (p.status === 'attack') advanceMove(p, def, input, prev)
+    const chained = chainMove(p, input, prev, def)
+    if (chained !== null) startMove(p, chained, input, def)
     const id = selectMove(p, input, prev, def)
-    if (id !== null) startMove(p, id, input)
+    if (id !== null) startMove(p, id, input, def)
     applyMovement(p, input, prev, def, stage)
+    const max = def.moves.nspecial?.chargeSpecial?.max
+    if (max !== undefined && chargeBefore < max && p.storedCharge >= max) {
+      s.events.push({ kind: 'chargeFull', x: p.x, y: p.y, attacker: p.id, target: p.id, damage: 0, angle: 0 })
+    }
   }
 
-  spawnProjectiles(s, defs)
+  spawnProjectiles(s, defs, frozen)
   stepProjectiles(s, defs, stage)
   resolveHits(s, defs)
   checkKOs(s, stage)
-  for (const p of s.players) if (p.status !== 'dead') tickTimers(p)
+  s.players.forEach((p, i) => { if (p.status !== 'dead' && !frozen[i]) tickTimers(p, s.events.some(e => e.kind === 'shield' && e.target === i)) })
   s.frame++
   return s
 }

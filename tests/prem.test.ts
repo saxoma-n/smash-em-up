@@ -33,7 +33,7 @@ test('up special: first pulse spikes, dsmash covers both sides, bair launches ba
 })
 
 test('neutral special from a standstill fires the spark projectile', () => {
-  let s = createGame(['prem', 'bruiser'], 3, 7)
+  let s = createGame(['prem', 'tester'], 3, 7)
   for (let i = 0; i < 60; i++) s = step(s, [NEUTRAL, NEUTRAL], [NEUTRAL, NEUTRAL], MAIN_STAGE) // land
   const sp: FrameInput = { buttons: BTN.SPECIAL, sx: 0, sy: 0 }
   let fired = false
@@ -45,7 +45,7 @@ test('neutral special from a standstill fires the spark projectile', () => {
 })
 
 test('prem vs bruiser survives 3000 frames of mashed inputs', () => {
-  let s = createGame(['prem', 'bruiser'], 3, 7)
+  let s = createGame(['prem', 'tester'], 3, 7)
   let prev: FrameInput[] = [NEUTRAL, NEUTRAL]
   const btns = [BTN.ATTACK, BTN.SPECIAL, BTN.JUMP, 0]
   for (let i = 0; i < 3000; i++) {

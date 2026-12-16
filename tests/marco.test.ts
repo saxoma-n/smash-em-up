@@ -9,7 +9,7 @@ import { step } from '../src/sim/step'
 import { BTN, NEUTRAL, type GameState } from '../src/sim/types'
 
 const M = CHARACTERS.marco
-const B = CHARACTERS.bruiser
+const B = CHARACTERS.tester
 const f = toFixed
 
 test('marco is registered, passes validation, and has every move id plus the two landing moves', () => {
@@ -42,7 +42,7 @@ test('validation rejects a malformed armor window', () => {
 
 // Bruiser (player 0) with an active jab hits marco (player 1), who is mid dspecial at `frame`.
 function armorDuel(frame: number, move = 'dspecial'): GameState {
-  const g = createGame(['bruiser', 'marco'], 3, 1)
+  const g = createGame(['tester', 'marco'], 3, 1)
   const [a, t] = g.players
   g.players.forEach(p => { p.y = 0; p.grounded = true; p.onPlatform = 0; p.jumpsLeft = 2; p.status = 'idle' })
   a.x = 0; a.facing = 1; t.x = f(30); t.facing = -1
@@ -98,7 +98,7 @@ test('armor breaks once one move use has absorbed ARMOR_BREAK damage: normal lau
 
 // Marco on the main platform, idle, facing right; a bruiser stands 40 px to each side.
 function smashSetup(): GameState {
-  let s = createGame(['marco', 'bruiser', 'bruiser'], 3, 1)
+  let s = createGame(['marco', 'tester', 'tester'], 3, 1)
   const N3 = [NEUTRAL, NEUTRAL, NEUTRAL]
   const [p, l, r] = s.players
   for (const [q, x] of [[p, 0], [l, -40], [r, 40]] as const) {

@@ -73,9 +73,9 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: GameState): void {
     ctx.font = `${16 * u}px ${DISPLAY}`
     ctx.fillText(`P${p.id + 1} ${def.name.toUpperCase()}`, px + 42 * u, -ch / 2 + 26 * u)
     ctx.textAlign = 'right'
-    ctx.fillStyle = percentColor(p.percent)
+    ctx.fillStyle = percentColor(p.percent / 10)
     ctx.font = `${46 * u}px ${DISPLAY}`
-    ctx.fillText(`${p.percent}%`, cw / 2 - 16 * u, ch / 2 - 14 * u)
+    ctx.fillText(`${(p.percent / 10).toFixed(1)}%`, cw / 2 - 16 * u, ch / 2 - 14 * u)
     const size = 12 * u, gap = 6 * u
     ctx.fillStyle = color
     if (!s.training) for (let i = 0; i < p.stocks; i++) ctx.fillRect(px + 42 * u + i * (size + gap), ch / 2 - 26 * u, size, size)
@@ -84,7 +84,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, s: GameState): void {
   ctx.textAlign = 'center'
   if (s.training) {
     const hit = s.lastHit
-    const text = hit ? `Last hit: ${MOVE_NAMES[hit.move] ?? hit.move} ${hit.damage}%` : 'Last hit: -'
+    const text = hit ? `Last hit: ${MOVE_NAMES[hit.move] ?? hit.move} ${(hit.damage / 10).toFixed(1)}%` : 'Last hit: -'
     const lw = (text.length * 11 + 44) * u, lh = 40 * u // no measureText: Lilita averages ~0.5em a glyph
     label(ctx, width / 2 - lw / 2, 18 * u, lw, lh, lh / 2, INK, u)
     ctx.fillStyle = '#ffffff'

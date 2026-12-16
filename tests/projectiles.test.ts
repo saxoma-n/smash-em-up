@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { BRUISER } from '../src/characters/bruiser'
+import { TESTER as BRUISER } from './fixtures/tester'
 import { validateCharacters } from '../src/characters'
 import type { CharacterDef } from '../src/characters/types'
 import { checkKOs, resolveHits } from '../src/sim/combat'
@@ -12,25 +12,25 @@ import { step } from '../src/sim/step'
 import { BTN, NEUTRAL, type FrameInput, type GameState, type Projectile } from '../src/sim/types'
 
 const f = toFixed
-const shot = { move: 'special', w: f(10), h: f(10), vx: f(4), vy: 0, gravity: 0, life: 30, damage: 5, baseKb: f(2), kbGrowth: f(2), angle: 30, hitstun: 10 }
+const shot = { move: 'special', w: f(10), h: f(10), vx: f(4), vy: 0, gravity: 0, life: 30, damage: 50, baseKb: f(2), kbGrowth: f(2), angle: 30, hitstun: 10 }
 // Synthetic bruiser whose special fires kind 0 on frame 3. Kind 1 is an arcing copy for the gravity test.
 const SHOOTER: CharacterDef = {
   ...BRUISER,
   moves: { ...BRUISER.moves, special: { ...BRUISER.moves.special, hitboxes: [], spawn: { frame: 3, kind: 0, x: f(20), y: 0 } } },
   projectiles: [shot, { ...shot, gravity: f(1) }],
 }
-const DEFS = { bruiser: SHOOTER }
+const DEFS = { tester: SHOOTER }
 const st = SHOOTER.stats
 const h = st.height
 
 // n grounded idle players on the main platform at the given x positions, facing right.
 function field(xs: number[]): GameState {
-  const g = createGame(xs.map(() => 'bruiser'), 3, 1)
+  const g = createGame(xs.map(() => 'tester'), 3, 1)
   g.players.forEach((p, i) => { p.x = xs[i]; p.y = 0; p.grounded = true; p.onPlatform = 0; p.jumpsLeft = 2; p.status = 'idle'; p.facing = 1 })
   return g
 }
 function proj(over: Partial<Projectile> = {}): Projectile {
-  return { owner: 0, kind: 0, x: 0, y: -(h >> 1), vx: f(4), vy: 0, facing: 1, life: 30, ...over }
+  return { owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, power: 0, age: 0, x: 0, y: -(h >> 1), vx: f(4), vy: 0, facing: 1, life: 30, ...over }
 }
 function run(s: GameState, frames: number, inputs: FrameInput[]): GameState {
   for (let i = 0; i < frames; i++) s = step(s, inputs, inputs, MAIN_STAGE, DEFS)
@@ -43,7 +43,7 @@ test('spawn fires one projectile on the spawn frame at body centre + mirrored of
     const p = s.players[0]
     p.facing = -1; p.status = 'attack'; p.moveId = 'special'; p.statusFrame = frame
     spawnProjectiles(s, DEFS)
-    if (frame === 3) expect(s.projectiles).toEqual([{ owner: 0, kind: 0, x: p.x - f(20), y: p.y - (h >> 1), vx: -f(4), vy: 0, facing: -1, life: 30 }])
+    if (frame === 3) expect(s.projectiles).toEqual([{ owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, power: 0, age: 0, x: p.x - f(20), y: p.y - (h >> 1), vx: -f(4), vy: 0, facing: -1, life: 30 }])
     else expect(s.projectiles).toEqual([])
   }
 })
@@ -68,7 +68,7 @@ test('projectile leaving the blast zone is removed', () => {
   const s = field([f(-250), f(250)])
   s.projectiles.push(proj({ x: MAIN_STAGE.blast.right - f(2) }), proj({ x: 0, y: f(-300), vx: 0 }))
   stepProjectiles(s, DEFS, MAIN_STAGE)
-  expect(s.projectiles).toEqual([proj({ x: 0, y: f(-300), vx: 0, life: 29 })])
+  expect(s.projectiles).toEqual([proj({ x: 0, y: f(-300), vx: 0, life: 29, age: 1 })])
 })
 
 test('spawn is skipped while MAX_PROJECTILES are live', () => {
@@ -86,7 +86,7 @@ test('projectile hit: damage, hitstun, launch along the projectile facing, proje
   const t = s.players[1]
   s.projectiles.push(proj({ x: f(105), facing: -1, vx: -f(4) }))
   resolveHits(s, DEFS)
-  expect(t.percent).toBe(5)
+  expect(t.percent).toBe(50)
   expect(t.status).toBe('hitstun'); expect(t.hitstun).toBeGreaterThanOrEqual(10)
   expect(Math.sign(t.vx)).toBe(-1)
   expect(t.vy).toBeLessThan(0)
@@ -109,7 +109,8 @@ test('shielded target: shield -= damage*256, no percent or launch, projectile de
   s = run(s, 20, [NEUTRAL, { buttons: BTN.SHIELD, sx: 0, sy: 0 }, NEUTRAL])
   const [, shielder, behind] = s.players
   expect(shielder.percent).toBe(0); expect(shielder.vx).toBe(0); expect(shielder.status).toBe('shield')
-  expect(shielder.shield).toBe(st.shieldMax - 5 * 256 - 20 * SHIELD_DRAIN)
+  // The shield does not drain during its 6 frames of shield stun (shieldstunFor: 5.0% -> 6).
+  expect(shielder.shield).toBe(st.shieldMax - 5 * 256 - (20 - 6) * SHIELD_DRAIN)
   expect(behind.percent).toBe(0)
   expect(s.projectiles).toEqual([])
 })
@@ -144,14 +145,14 @@ test('through step: a fired projectile hits a target 100 px away', () => {
   }
   const t = s.players[1]
   expect(hitAt).toBeGreaterThan(0)
-  expect(t.percent).toBe(5)
+  expect(t.percent).toBe(50)
   expect(t.vx).toBeGreaterThan(0)
   expect(s.projectiles).toEqual([])
 })
 
 test('validateCharacters throws when spawn.kind does not index projectiles', () => {
-  expect(() => validateCharacters({ bruiser: SHOOTER })).not.toThrow()
-  expect(() => validateCharacters({ bruiser: { ...SHOOTER, projectiles: undefined } })).toThrow(/spawn.kind/)
+  expect(() => validateCharacters({ tester: SHOOTER })).not.toThrow()
+  expect(() => validateCharacters({ tester: { ...SHOOTER, projectiles: undefined } })).toThrow(/spawn.kind/)
   const bad = { ...SHOOTER, moves: { ...SHOOTER.moves, special: { ...SHOOTER.moves.special, spawn: { frame: 3, kind: 2, x: 0, y: 0 } } } }
-  expect(() => validateCharacters({ bruiser: bad })).toThrow(/spawn.kind/)
+  expect(() => validateCharacters({ tester: bad })).toThrow(/spawn.kind/)
 })

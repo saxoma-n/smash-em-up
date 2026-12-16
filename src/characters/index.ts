@@ -1,6 +1,4 @@
-import { BRUISER } from './bruiser'
 import { EKANSH } from './ekansh'
-import { GECKO } from './gecko'
 import { PREM } from './prem'
 import { MARCO } from './marco'
 import type { CharacterDef } from './types'
@@ -30,14 +28,19 @@ export function validateCharacters(chars: Record<string, CharacterDef>): void {
       if (m.armor && !(Number.isInteger(m.armor.from) && Number.isInteger(m.armor.to) && m.armor.from >= 0 && m.armor.from <= m.armor.to)) {
         throw new Error(`character ${key}: move ${moveId} armor must be integer frames with 0 <= from <= to, got ${m.armor.from}..${m.armor.to}`)
       }
+      if (m.chargeSpecial) {
+        const fire = c.moves[m.chargeSpecial.fireMove]
+        if (!fire?.spawn) throw new Error(`character ${key}: move ${moveId} chargeSpecial.fireMove must name a move with a spawn`)
+        if (!(m.chargeSpecial.enter < m.startup + m.active + m.endlag)) throw new Error(`character ${key}: move ${moveId} chargeSpecial.enter must be inside the move`)
+      }
+      if (m.chain && !c.moves[m.chain.next]) throw new Error(`character ${key}: move ${moveId} chain.next names missing move ${m.chain.next}`)
+      if (m.freefallLandingLag !== undefined && !m.freefall) throw new Error(`character ${key}: move ${moveId} freefallLandingLag needs freefall`)
       if (m.onLand !== undefined && !c.moves[m.onLand]) throw new Error(`character ${key}: move ${moveId} onLand names missing move ${m.onLand}`)
     }
   }
 }
 
 export const CHARACTERS: Record<string, CharacterDef> = {
-  bruiser: BRUISER,
-  gecko: GECKO,
   prem: PREM,
   ekansh: EKANSH,
   marco: MARCO,

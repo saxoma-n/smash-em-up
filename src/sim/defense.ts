@@ -14,7 +14,7 @@ import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 //   meaning to physics, so for UP the same jump is applied here.
 //
 // Shield units: p.shield is fixed-point shield HP (256 = 1 HP). A shielded hit costs
-// damage * 256, i.e. one shield HP per percent the hit would have dealt.
+// floor(damage * 256 / 10) (damage is in tenths), i.e. one shield HP per percent the hit would have dealt.
 
 export const SHIELD_DRAIN = 40 // shield lost per frame while held (~0.16 HP/frame)
 export const SHIELD_REGEN = 20 // shield regained per frame while not shielding (~0.08 HP/frame)
@@ -77,6 +77,8 @@ export function breakShield(p: PlayerState): void {
   p.status = 'hitstun'
   p.statusFrame = 0
   p.hitstun = SHIELD_BREAK_STUN
+  p.shieldstun = 0
+  p.stallLeft = 0
   p.moveId = null
   p.vx = 0
 }
@@ -97,6 +99,7 @@ function release(p: PlayerState, def: CharacterDef): void {
 export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef,
   stage: Stage, players: readonly PlayerState[]): void {
   if (p.status === 'dead' || p.respawn > 0) return
+  if (p.shieldstun > 0 && p.status === 'shield') return // stuck in shield: no drain, drop or dodge
   const st = def.stats
   const wasHanging = p.status === 'ledge'
 
@@ -120,7 +123,10 @@ export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput
 
   const shieldHeld = (input.buttons & BTN.SHIELD) !== 0
   const canDefend = p.grounded && p.hitstun <= 0 && CAN_DEFEND.includes(p.status)
-  if (canDefend && shieldHeld && anyDir(input) && !anyDir(prev)) {
+  // A direction pressed together with ATTACK, SPECIAL or JUMP is that action out of shield (up smash,
+  // up special, a jump), not a spot dodge.
+  const acting = pressed(input, prev, BTN.ATTACK) || pressed(input, prev, BTN.SPECIAL) || pressed(input, prev, BTN.JUMP)
+  if (canDefend && shieldHeld && anyDir(input) && !anyDir(prev) && !acting) {
     setStatus(p, 'dodge') // spot dodge in place
     p.vx = 0
     p.invuln = Math.max(p.invuln, st.dodgeInvuln)
@@ -136,7 +142,7 @@ export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput
   // Ledge grab: falling (not in hitstun), stick toward the stage and not down, within ledgeRange
   // of the hanging position on both axes, feet below the platform top, ledge free. Not on the
   // frame the player let go, nor until ledgeCooldown runs out, so a release cannot instantly regrab.
-  if (!wasHanging && p.ledgeCooldown <= 0 && p.status === 'fall' && !p.grounded && p.vy >= 0 && p.hitstun <= 0 && !isDown(input)) {
+  if (!wasHanging && p.ledgeCooldown <= 0 && (p.status === 'fall' || p.status === 'freefall') && !p.grounded && p.vy >= 0 && p.hitstun <= 0 && !isDown(input)) {
     const ls = ledges(stage)
     for (let i = 0; i < ls.length; i++) {
       const l = ls[i]
@@ -153,6 +159,8 @@ export function applyDefense(p: PlayerState, input: FrameInput, prev: FrameInput
       p.facing = l.side
       p.jumpsLeft = st.maxJumps
       p.upSpecialUsed = 0
+      p.airStallUsed = 0
+      p.stallLeft = 0
       setStatus(p, 'ledge')
       p.invuln = Math.max(p.invuln, 1)
       break

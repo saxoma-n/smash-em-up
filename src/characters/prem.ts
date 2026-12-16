@@ -101,8 +101,8 @@ export const PREM: CharacterDef = {
   },
   projectiles: [
     // Single-word spark: fast, straight, light.
-    { move: 'nspecial', w: f(12), h: f(8), vx: f(7), vy: 0, gravity: 0, life: 45, damage: 5, baseKb: f(2), kbGrowth: f(2.5), angle: 25, hitstun: 10 },
+    { move: 'nspecial', w: f(12), h: f(8), vx: f(7), vy: 0, gravity: 0, life: 45, damage: 50, baseKb: f(2), kbGrowth: f(2.5), angle: 25, hitstun: 10 },
     // Syntax Error icon: low lob that falls under gravity, pops upward on hit.
-    { move: 'sspecial', w: f(18), h: f(18), vx: f(3.5), vy: f(-3), gravity: f(0.18), life: 70, damage: 9, baseKb: f(3), kbGrowth: f(4), angle: 80, hitstun: 18 },
+    { move: 'sspecial', w: f(18), h: f(18), vx: f(3.5), vy: f(-3), gravity: f(0.18), life: 70, damage: 90, baseKb: f(3), kbGrowth: f(4), angle: 80, hitstun: 18 },
   ],
 }

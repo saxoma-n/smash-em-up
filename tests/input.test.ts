@@ -51,7 +51,7 @@ test('readKeyboard diagonal: vertical wins ties (|sx| 90, |sy| 127)', () => {
 })
 
 test('diagonal keyboard input + attack picks utilt/dtilt, straight keys keep ftilt/smash', () => {
-  const g = createGame(['bruiser', 'bruiser'], 3, 1)
+  const g = createGame(['tester', 'tester'], 3, 1)
   const p = { ...g.players[0], grounded: true, status: 'idle' as const }
   const atk = (...k: string[]) => readKeyboard(keys('KeyO', ...k))
   expect(selectMove(p, atk('KeyW', 'KeyD'), NEUTRAL)).toBe('utilt')
