@@ -3,6 +3,7 @@ import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
 import { controlsHtml } from '../render/controls'
 import { drawHud } from '../render/hud'
 import { createBoxFighters } from '../render3d/fighters/box'
+import { createFx } from '../render3d/fx'
 import { createRenderer } from '../render3d/renderer'
 import { createBasicStage } from '../render3d/stage-basic'
 import { resizeView } from '../render3d/view'
@@ -19,6 +20,7 @@ const ctx = hudCanvas.getContext('2d')!
 const r3 = createRenderer(canvas, MAIN_STAGE)
 r3.add(createBasicStage(r3))
 r3.add(createBoxFighters(r3, CHARACTERS))
+r3.add(createFx(r3, MAIN_STAGE))
 Object.assign(window, { __r3: r3 })
 
 // Training: the local player (P1, keyboard) against a standing dummy (P2); both picked in the corner.
