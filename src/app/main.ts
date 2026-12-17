@@ -1,8 +1,11 @@
 import { CHARACTERS } from '../characters'
 import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
-import { drawGame, focusView, lerpView } from '../render/draw'
 import { controlsHtml } from '../render/controls'
 import { drawHud } from '../render/hud'
+import { createBoxFighters } from '../render3d/fighters/box'
+import { createRenderer } from '../render3d/renderer'
+import { createBasicStage } from '../render3d/stage-basic'
+import { resizeView } from '../render3d/view'
 import { MAIN_STAGE } from '../sim/stage'
 import { createGame, resetDummy } from '../sim/state'
 import { step } from '../sim/step'
@@ -11,7 +14,12 @@ import { FixedLoop } from './loop'
 import { dummyInput } from './mode'
 
 const canvas = document.getElementById('game') as HTMLCanvasElement
-const ctx = canvas.getContext('2d')!
+const hudCanvas = document.getElementById('hud-canvas') as HTMLCanvasElement // shortcut: old 2D HUD overlay until the DOM HUD (Task 2)
+const ctx = hudCanvas.getContext('2d')!
+const r3 = createRenderer(canvas, MAIN_STAGE)
+r3.add(createBasicStage(r3))
+r3.add(createBoxFighters(r3, CHARACTERS))
+Object.assign(window, { __r3: r3 })
 
 // Training: the local player (P1, keyboard) against a standing dummy (P2); both picked in the corner.
 const picks = ['ekansh', 'marco']
@@ -59,16 +67,15 @@ function tick(): void {
   prevInputs = inputs
 }
 
-const CAMERA_EASE = 0.12 // fraction of the way to the target view per rendered frame
-let view = focusView(MAIN_STAGE, state)
-
 function render(): void {
+  const now = performance.now()
   const dpr = window.devicePixelRatio || 1
-  const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
-  const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-  view = lerpView(view, focusView(MAIN_STAGE, state), CAMERA_EASE)
-  drawGame(ctx, state, MAIN_STAGE, debug, view)
+  const v = resizeView(canvas.clientWidth, canvas.clientHeight, dpr)
+  r3.resize(v.w, v.h, v.ratio)
+  r3.render(state, now / 1000)
+  const w = Math.round(v.w * v.ratio), h = Math.round(v.h * v.ratio)
+  if (hudCanvas.width !== w || hudCanvas.height !== h) { hudCanvas.width = w; hudCanvas.height = h }
+  ctx.clearRect(0, 0, w, h)
   drawHud(ctx, state)
 }
 
