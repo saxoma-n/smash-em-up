@@ -1,8 +1,9 @@
+import '@fontsource/barlow-condensed/900-italic.css'
 import { CHARACTERS } from '../characters'
 import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
 import { controlsHtml } from '../render/controls'
-import { drawHud } from '../render/hud'
 import { createBoxFighters } from '../render3d/fighters/box'
+import { initControlsFold, mountHud } from '../render3d/hud'
 import { createRenderer } from '../render3d/renderer'
 import { createBasicStage } from '../render3d/stage-basic'
 import { resizeView } from '../render3d/view'
@@ -14,8 +15,7 @@ import { FixedLoop } from './loop'
 import { dummyInput } from './mode'
 
 const canvas = document.getElementById('game') as HTMLCanvasElement
-const hudCanvas = document.getElementById('hud-canvas') as HTMLCanvasElement // shortcut: old 2D HUD overlay until the DOM HUD (Task 2)
-const ctx = hudCanvas.getContext('2d')!
+const hud = mountHud(document.getElementById('hud')!)
 const r3 = createRenderer(canvas, MAIN_STAGE)
 r3.add(createBasicStage(r3))
 r3.add(createBoxFighters(r3, CHARACTERS))
@@ -43,6 +43,7 @@ let debug = false
 let dummyShield = false
 const keys = new Set<string>()
 document.getElementById('controls')!.innerHTML = controlsHtml()
+initControlsFold(document.getElementById('controls-toggle') as HTMLButtonElement, document.getElementById('controls')!)
 
 addEventListener('keydown', e => {
   if (GAME_KEYS.has(e.code)) e.preventDefault()
@@ -73,10 +74,7 @@ function render(): void {
   const v = resizeView(canvas.clientWidth, canvas.clientHeight, dpr)
   r3.resize(v.w, v.h, v.ratio)
   r3.render(state, now / 1000)
-  const w = Math.round(v.w * v.ratio), h = Math.round(v.h * v.ratio)
-  if (hudCanvas.width !== w || hudCanvas.height !== h) { hudCanvas.width = w; hudCanvas.height = h }
-  ctx.clearRect(0, 0, w, h)
-  drawHud(ctx, state)
+  hud.update(state)
 }
 
 const loop = new FixedLoop(tick, render)
