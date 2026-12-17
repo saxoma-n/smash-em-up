@@ -3,8 +3,11 @@ import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
 import { controlsHtml } from '../render/controls'
 import { drawHud } from '../render/hud'
 import { createBoxFighters } from '../render3d/fighters/box'
+import { createBackdrop } from '../render3d/backdrop'
+import { createPost } from '../render3d/post'
 import { createRenderer } from '../render3d/renderer'
-import { createBasicStage } from '../render3d/stage-basic'
+import { createContactShadows } from '../render3d/shadow'
+import { createStage3D } from '../render3d/stage3d'
 import { resizeView } from '../render3d/view'
 import { MAIN_STAGE } from '../sim/stage'
 import { createGame, resetDummy } from '../sim/state'
@@ -17,7 +20,10 @@ const canvas = document.getElementById('game') as HTMLCanvasElement
 const hudCanvas = document.getElementById('hud-canvas') as HTMLCanvasElement // shortcut: old 2D HUD overlay until the DOM HUD (Task 2)
 const ctx = hudCanvas.getContext('2d')!
 const r3 = createRenderer(canvas, MAIN_STAGE)
-r3.add(createBasicStage(r3))
+r3.composer = createPost(r3)
+r3.add(createBackdrop(r3))
+r3.add(createStage3D(r3, MAIN_STAGE))
+r3.add(createContactShadows(r3, MAIN_STAGE))
 r3.add(createBoxFighters(r3, CHARACTERS))
 Object.assign(window, { __r3: r3 })
 
