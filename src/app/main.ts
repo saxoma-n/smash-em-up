@@ -2,8 +2,8 @@ import { CHARACTERS } from '../characters'
 import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
 import { controlsHtml } from '../render/controls'
 import { drawHud } from '../render/hud'
-import { createBoxFighters } from '../render3d/fighters/box'
 import { createBackdrop } from '../render3d/backdrop'
+import { fighterViews } from '../render3d/fighters'
 import { createFx } from '../render3d/fx'
 import { createPost } from '../render3d/post'
 import { createRenderer } from '../render3d/renderer'
@@ -25,7 +25,7 @@ r3.composer = createPost(r3)
 r3.add(createBackdrop(r3))
 r3.add(createStage3D(r3, MAIN_STAGE))
 r3.add(createContactShadows(r3, MAIN_STAGE))
-r3.add(createBoxFighters(r3, CHARACTERS))
+r3.add(fighterViews(r3, CHARACTERS))
 r3.add(createFx(r3, MAIN_STAGE))
 Object.assign(window, { __r3: r3 })
 

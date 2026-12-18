@@ -29,7 +29,10 @@ export function createBoxFighters(r: { world: THREE.Group }, defs: Record<string
   return {
     update(s: GameState) {
       s.players.forEach((p, i) => {
-        if (skip(p.charId)) return
+        if (skip(p.charId)) { // a modelled character: drop any box left from a previous pick in this slot
+          if (nodes[i]) { r.world.remove(nodes[i]!); nodes[i] = null; charOf[i] = '' }
+          return
+        }
         if (charOf[i] !== p.charId) {
           if (nodes[i]) r.world.remove(nodes[i]!)
           nodes[i] = build(defs[p.charId])
