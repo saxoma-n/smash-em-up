@@ -36,9 +36,23 @@ export function cameraTarget(stage: Stage, s: GameState, fovDeg: number, aspect:
   x1 = Math.max(x1 - PAD, b.l); x2 = Math.min(x2 + PAD, b.r)
   y1 = Math.max(y1 - PAD, b.t); y2 = Math.min(y2 + PAD, b.bo)
   const w = x2 - x1, h = y2 - y1
-  const tan = Math.tan((fovDeg * Math.PI) / 360)
-  const dist = Math.max(MIN_DIST, (Math.max(h, w / aspect) * MARGIN) / (2 * tan))
-  return { x: (x1 + x2) / 2, y: -(y1 + y2) / 2, dist, rect: { x1, x2, y1, y2 } }
+  const half = (fovDeg * Math.PI) / 360, tan = Math.tan(half)
+  // Keep the whole visible area (not just the rect) inside the blast zone. Per unit of distance, the view
+  // reaches kUp above the aim point, kDown below it and kw to each side (at the bottom edge, where the
+  // pitched view is widest). The distance is capped so the view fits the zone (when two fighters sit at
+  // opposite blast edges the zone wins over framing both), then the aim point shifts so each edge stays in.
+  const a = (PITCH_DEG * Math.PI) / 180
+  const kUp = Math.sin(a) + Math.cos(a) * Math.tan(half - a)
+  const kDown = Math.cos(a) * Math.tan(half + a) - Math.sin(a)
+  const kw = (Math.cos(a) / Math.cos(half + a)) * tan * aspect
+  const fitDist = Math.min((b.r - b.l) / (2 * kw), (b.bo - b.t) / (kUp + kDown))
+  const dist = Math.min(fitDist, Math.max(MIN_DIST, (Math.max(h, w / aspect) * MARGIN) / (2 * tan)))
+  const up = dist * kUp, down = dist * kDown, hw = dist * kw
+  const fit = (c: number, lo: number, hi: number, nLo: number, nHi: number) =>
+    hi - lo < nLo + nHi ? (lo + hi + nLo - nHi) / 2 : Math.min(Math.max(c, lo + nLo), hi - nHi)
+  const cx = fit((x1 + x2) / 2, b.l, b.r, hw, hw)
+  const cy = fit((y1 + y2) / 2, b.t, b.bo, up, down) // sim y down: up is toward b.t
+  return { x: cx, y: -cy, dist, rect: { x1, x2, y1, y2 } }
 }
 
 // Eases a camera target a fraction k of the way toward another (per rendered frame).

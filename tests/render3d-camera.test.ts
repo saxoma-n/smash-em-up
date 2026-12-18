@@ -41,7 +41,12 @@ test('cameraTarget includes the near blast edge', () => {
   const s = createGame(['ekansh', 'tester'], 3, 1)
   s.players[1].x = MAIN_STAGE.blast.right - f(100); s.players[1].y = f(-100)
   const { c } = cam(s)
-  expect(inside(c, MAIN_STAGE.blast.right - f(1), f(-100))).toBe(true)
+  // The edge sits at the side of the frame: within 6% of it (the pitched view is widest at the bottom
+  // edge, which is the one kept inside the blast zone).
+  const w = toWorld(MAIN_STAGE.blast.right - f(1), f(-100))
+  const v = new THREE.Vector3(w.x, w.y, 0).project(c)
+  expect(Math.abs(v.x)).toBeLessThanOrEqual(1.06)
+  expect(Math.abs(v.y)).toBeLessThanOrEqual(1)
 })
 
 test('cameraTarget never frames past the blast zone', () => {
@@ -78,4 +83,30 @@ test('cameraTarget ignores players waiting to respawn or out of the match', () =
   expect(cameraTarget(MAIN_STAGE, s, FOV, 16 / 9)).toEqual(base)
   s.players[1].respawn = 0; s.players[1].status = 'dead'
   expect(cameraTarget(MAIN_STAGE, s, FOV, 16 / 9)).toEqual(base)
+})
+
+// Where the camera's view rectangle meets the gameplay plane: the four NDC corners unprojected and
+// intersected with z = 0, in sim px (y down).
+function visibleRect(c: THREE.PerspectiveCamera) {
+  const xs: number[] = [], ys: number[] = []
+  for (const [nx, ny] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const v = new THREE.Vector3(nx, ny, 0.5).unproject(c).sub(c.position).normalize()
+    const k = -c.position.z / v.z
+    xs.push(c.position.x + v.x * k); ys.push(-(c.position.y + v.y * k))
+  }
+  return { x1: Math.min(...xs), x2: Math.max(...xs), y1: Math.min(...ys), y2: Math.max(...ys) }
+}
+
+test('the visible area never extends past the blast zone', () => {
+  const b = MAIN_STAGE.blast
+  for (const [x, y] of [[880, -100], [880, -680], [-880, 580], [0, -680]]) {
+    const s = createGame(['ekansh', 'tester'], 3, 1)
+    s.players[1].x = f(x); s.players[1].y = f(y)
+    const { c } = cam(s)
+    const v = visibleRect(c)
+    expect(v.x1, `${x},${y} left`).toBeGreaterThanOrEqual(toPx(b.left) - 1)
+    expect(v.x2, `${x},${y} right`).toBeLessThanOrEqual(toPx(b.right) + 1)
+    expect(v.y1, `${x},${y} top`).toBeGreaterThanOrEqual(toPx(b.top) - 1)
+    expect(v.y2, `${x},${y} bottom`).toBeLessThanOrEqual(toPx(b.bottom) + 1)
+  }
 })

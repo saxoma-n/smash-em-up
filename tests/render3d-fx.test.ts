@@ -1,4 +1,5 @@
 // Move frames below are statusFrames (doc frame - 1, characters/build.ts dhb).
+import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import { FxLedger } from '../src/render3d/fx/ledger'
@@ -28,19 +29,17 @@ test('FxLedger after a rewind of 4 frames does not re-emit events it saw, and em
   const l = new FxLedger()
   for (let fr = 1; fr <= 10; fr++) l.take(at(fr, fr === 8 ? [ev('hit', 0, 1)] : []))
   expect(l.take(at(6, []))).toHaveLength(0) // rewound to frame 6
-  expect(l.rewoundTo).toBe(6)
-  expect(l.take(at(7, []))).toHaveLength(0)
-  expect(l.rewoundTo).toBeNull()
-  // The re-simulation gives the same hit on frame 8 again: dropped with the rewind, so it is new now,
-  // but a hit seen at or before the rewind frame is not re-emitted.
-  expect(l.take(at(8, [ev('hit', 0, 1)]))).toHaveLength(1)
-  const l2 = new FxLedger()
-  l2.take(at(5, [ev('hit', 0, 1)]))
-  l2.take(at(9, []))
-  expect(l2.take(at(5, [ev('hit', 0, 1)]))).toHaveLength(0)
-  // Keys older than 120 frames are forgotten.
-  l2.take(at(200, []))
-  expect(l2.size).toBe(0)
+  // The re-simulation confirms the same hit on frame 8: it already sparked, so it is not new (no double).
+  expect(l.take(at(8, [ev('hit', 0, 1)]))).toHaveLength(0)
+  // A hit the re-simulation produces differently is new.
+  expect(l.take(at(9, [ev('hit', 1, 0)]))).toHaveLength(1)
+})
+
+test('FxLedger keys batched tick events by their own frame', () => {
+  const l = new FxLedger()
+  const s = { ...at(10, [ev('hit', 0, 1)]), tickEvents: [{ frame: 9, events: [ev('hit', 0, 1)] }, { frame: 10, events: [ev('hit', 0, 1)] }] }
+  expect(l.take(s)).toHaveLength(2) // the same multi-hit on two ticks sparks twice
+  expect(l.take(at(10, [ev('hit', 0, 1)]))).toHaveLength(0) // frame 10 already seen in the batch
 })
 
 test('sparkSpec scales with damage; shield sparks are smaller', () => {
@@ -149,4 +148,17 @@ test("effects of a fighter KO'd this frame are dropped", () => {
   expect(moveEffects(p, E)).toEqual([])
   p.respawn = 0; p.status = 'dead'
   expect(moveEffects(p, E)).toEqual([])
+})
+
+test('the shield does not use transmission (it would re-render the scene every frame)', async () => {
+  const { createShield } = await import('../src/render3d/fx/shield')
+  const fx = new THREE.Group()
+  const v = createShield({ fx })
+  const s = createGame(['ekansh', 'marco'], 1, 1)
+  s.players[1].status = 'shield'
+  v.update(s, 0)
+  const mats: THREE.Material[] = []
+  fx.traverse(o => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
+  expect(mats.length).toBeGreaterThan(0)
+  for (const m of mats) expect((m as THREE.MeshPhysicalMaterial).transmission ?? 0).toBe(0)
 })

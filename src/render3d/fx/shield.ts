@@ -23,7 +23,7 @@ export function createShield(r: { fx: THREE.Group }): View3D {
     if (nodes[i]) return nodes[i]
     const color = SLOT_COLORS[i % SLOT_COLORS.length]
     const mat = new THREE.MeshPhysicalMaterial({
-      color, transmission: 0.6, clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 0.4, roughness: 0.12, thickness: 6,
+      color, clearcoat: 1, clearcoatRoughness: 0.08, iridescence: 0.4, roughness: 0.12, thickness: 6,
       emissive: color, emissiveIntensity: 0.25, transparent: true, opacity: 0.75, depthWrite: false,
     })
     const crackMat = new THREE.MeshBasicMaterial({ color: '#ffffff', map: crackTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false })

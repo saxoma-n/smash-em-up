@@ -123,7 +123,9 @@ test('fighterViews poses Ekansh and leaves the others as boxes, without writing 
   expect(checksum(s)).toBe(before)
   s.players[0].respawn = 5
   v.update(s, 0.1)
-  expect(world.getObjectByName('ekansh')!.visible).toBe(false)
+  let shown = false // hidden while respawning: no mesh of the model is drawn (the root stays, for its light)
+  world.getObjectByName('ekansh')!.traverseVisible(o => { if ((o as THREE.Mesh).isMesh) shown = true })
+  expect(shown).toBe(false)
   v.dispose()
   expect(world.children).toHaveLength(0)
 })
@@ -137,4 +139,26 @@ test('a slot switched to Ekansh drops its old box', () => {
   v.update(createGame(['marco', 'ekansh'], 3, 1), 0)
   expect(world.children).toHaveLength(2) // Marco's box + Ekansh, no stale box
   expect(world.getObjectByName('ekansh')).toBeDefined()
+})
+
+test("Ekansh's screen light stays in the scene (intensity 0) while he is hidden, so a KO does not change the light count", () => {
+  const world = new THREE.Group(), fx = new THREE.Group()
+  const v = fighterViews({ world, fx }, CHARACTERS)
+  const s = createGame(['ekansh', 'marco'], 3, 1)
+  v.update(s, 0)
+  const lit = () => {
+    const out: THREE.PointLight[] = []
+    world.traverseVisible(o => { if ((o as THREE.PointLight).isPointLight) out.push(o as THREE.PointLight) })
+    return out
+  }
+  expect(lit()).toHaveLength(1)
+  s.players[0].respawn = 30
+  v.update(s, 0)
+  expect(lit()).toHaveLength(1)
+  expect(lit()[0].intensity).toBe(0)
+  const meshes: THREE.Object3D[] = []
+  world.traverseVisible(o => { if ((o as THREE.Mesh).isMesh && o.name !== '') meshes.push(o) })
+  let ekanshVisibleMesh = false
+  world.getObjectByName('ekansh')!.traverseVisible(o => { if ((o as THREE.Mesh).isMesh) ekanshVisibleMesh = true })
+  expect(ekanshVisibleMesh).toBe(false)
 })

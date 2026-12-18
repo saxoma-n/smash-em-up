@@ -48,16 +48,13 @@ export function createSparks(r: { fx: THREE.Group }): View3DWithEvents {
       lastT = t
       shards.update(dt); rings.update(dt); flashes.update(dt)
     },
-    fadeAfter(frame) { shards.fadeAfter(frame); rings.fadeAfter(frame); flashes.fadeAfter(frame) },
     dispose() { for (const x of [shards, rings, flashes]) { r.fx.remove(x.batch.mesh); x.dispose() } },
   }
 }
 
-// An effect view fed by the FxLedger (index.ts): events() gets each new event once; fadeAfter() is
-// called on a rollback with the frame the state rewound to.
+// An effect view fed by the FxLedger (index.ts): events() gets each new event once.
 export interface View3DWithEvents {
   events(evs: SimEvent[], s: GameState): void
   update(s: GameState, t: number): void
-  fadeAfter(frame: number): void
   dispose(): void
 }

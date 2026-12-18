@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { MAIN_STAGE, type Stage } from '../sim/stage'
-import type { GameState } from '../sim/types'
+import type { RenderState } from './fx/ledger'
 import { cameraTarget, easeCamera, placeCamera, type CameraTarget } from './camera'
 import { MAX_PIXEL_RATIO, type View3D } from './view'
 
@@ -17,7 +17,7 @@ export interface Renderer3D {
   stage: Stage
   composer: { render(): void; resize(w: number, h: number): void } | null // post-processing (Task 3); null = plain render
   add(v: View3D): void
-  render(s: GameState, t: number): void
+  render(s: RenderState, t: number): void
   resize(w: number, h: number, dpr: number): void
   shake(amount: number): void // decaying camera shake, e.g. on a KO
 }

@@ -38,7 +38,6 @@ export function createKoPillar(r: { fx: THREE.Group; shake(amount: number): void
       lastT = t
       beams.update(dt); burst.update(dt)
     },
-    fadeAfter(frame) { beams.fadeAfter(frame); burst.fadeAfter(frame) },
     dispose() { for (const x of [beams, burst]) { r.fx.remove(x.batch.mesh); x.dispose() } disc.dispose() },
   }
 }

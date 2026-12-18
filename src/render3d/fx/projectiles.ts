@@ -18,7 +18,7 @@ interface Slot { g: THREE.Group; ball: ReturnType<typeof makeCodeBall>; cube: TH
 // code ball at its projectileStats size, packets as data cubes trailing bits, the forward-air spark
 // as cursor-arrow shards, other characters' shots as a glowing sphere in their colour. A reflected
 // shot wears a spinning hex glint.
-export function createProjectiles(r: { fx: THREE.Group }, ledger: FxLedger): View3D & { fadeAfter(frame: number): void } {
+export function createProjectiles(r: { fx: THREE.Group }, ledger: FxLedger): View3D {
   const slots: Slot[] = []
   const cubeGeo = new THREE.BoxGeometry(1, 1, 1), arrowGeo = new THREE.ConeGeometry(0.35, 1, 3), orbGeo = new THREE.SphereGeometry(0.5, 24, 16)
   const hexGeo = new THREE.TorusGeometry(0.75, 0.05, 4, 6)
@@ -80,7 +80,6 @@ export function createProjectiles(r: { fx: THREE.Group }, ledger: FxLedger): Vie
       for (let i = s.projectiles.length; i < slots.length; i++) slots[i].g.visible = false
       bits.update(dt)
     },
-    fadeAfter(frame) { bits.fadeAfter(frame) },
     dispose() {
       for (const sl of slots) { r.fx.remove(sl.g); sl.ball.dispose() }
       for (const x of [cubeGeo, arrowGeo, orbGeo, hexGeo, cubeMat, arrowMat, hexMat, ...orbMats.values()]) x.dispose()

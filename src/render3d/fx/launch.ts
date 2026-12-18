@@ -68,7 +68,6 @@ export function createLaunch(r: { fx: THREE.Group }, stage: Stage, ledger: FxLed
       }
       smoke.update(dt); bolts.update(dt); dark.update(dt)
     },
-    fadeAfter(frame) { smoke.fadeAfter(frame); bolts.fadeAfter(frame); dark.fadeAfter(frame) },
     dispose() { for (const x of [smoke, bolts, dark]) { r.fx.remove(x.batch.mesh); x.dispose() } disc.dispose() },
   }
 }

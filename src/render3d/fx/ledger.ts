@@ -2,26 +2,27 @@ import type { GameState, SimEvent } from '../../sim/types'
 
 const FORGET = 120 // frames a key is remembered
 
-// Rollback-safe event intake: each (frame, kind, attacker, target) is handed out once, however
-// often a frame is rendered or re-simulated. A state older than the last one seen is a rewind:
-// keys after its frame are dropped (the re-simulation may emit them differently), and rewoundTo
-// tells the effect views to fade what those frames spawned.
+// What the app hands the renderer: the newest state, plus (optionally) every tick's events since the
+// last render, each with its own frame, so a slow frame that ran several ticks still sees them all.
+export type RenderState = GameState & { tickEvents?: { frame: number; events: SimEvent[] }[] }
+
+// Rollback-safe event intake: each (frame, kind, attacker, target) is handed out once, however often a
+// frame is rendered or re-simulated. Keys survive a rewind, so a re-simulation that confirms an event
+// does not spawn it twice; an event the re-simulation produces differently is new. A mispredicted
+// effect simply plays out (rollback windows are a few frames).
 export class FxLedger {
   private seen = new Map<string, number>() // key -> frame
-  private last = -1
-  rewoundTo: number | null = null // set by the take() that saw a rewind, else null
+  private newest = -1
 
   get size(): number { return this.seen.size }
 
-  take(s: GameState): SimEvent[] {
-    this.rewoundTo = null
-    if (s.frame < this.last) {
-      this.rewoundTo = s.frame
-      for (const [k, fr] of this.seen) if (fr > s.frame) this.seen.delete(k)
+  take(s: RenderState): SimEvent[] {
+    const batch = s.tickEvents ?? [{ frame: s.frame, events: s.events }]
+    if (s.frame > this.newest) {
+      this.newest = s.frame
+      for (const [k, fr] of this.seen) if (fr < s.frame - FORGET) this.seen.delete(k)
     }
-    if (s.frame !== this.last) for (const [k, fr] of this.seen) if (fr < s.frame - FORGET) this.seen.delete(k)
-    this.last = s.frame
-    return s.events.filter(e => this.once(s.frame, `${e.kind}:${e.attacker}:${e.target}`))
+    return batch.flatMap(b => b.events.filter(e => this.once(b.frame, `${e.kind}:${e.attacker}:${e.target}`)))
   }
 
   // True the first time a key is seen on a frame (effects that spawn from state, e.g. vent puffs).

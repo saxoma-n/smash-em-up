@@ -225,8 +225,13 @@ export function createEkansh3D(r: { world: THREE.Group; fx: THREE.Group }): View
         const { model, trail } = slots[i]!
         const def = charDefOf(p.charId)
         const visible = p.status !== 'dead' && p.respawn === 0
-        model.root.visible = visible
-        if (!visible) { trail.push(0, 0, 0, false); return }
+        // Hide the meshes, not the root: the screen light must stay in the scene (at intensity 0), or the
+        // light count changes and every lit material recompiles its shader on the KO frame.
+        if (model.root.userData.shown !== visible) {
+          model.root.userData.shown = visible
+          model.root.traverse(o => { if ((o as THREE.Mesh).isMesh) o.visible = visible })
+        }
+        if (!visible) { model.light.intensity = 0; trail.push(0, 0, 0, false); return }
         applyPose(model.joints, poseFor(p, def, t))
         model.joints.neck.rotation.y = -HEAD_YAW
         const face = faceFor(p)

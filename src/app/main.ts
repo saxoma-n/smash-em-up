@@ -72,16 +72,14 @@ function readInputs(): FrameInput[] {
   return [readKeyboard(keys), dummyInput(dummyShield)]
 }
 
-// Events of every tick since the last render: a slow frame can run several ticks, and state.events
-// holds only the newest one, so effects would miss the earlier frames' hits.
-// shortcut: they reach the effects under the newest frame number, so two identical events (same kind,
-// attacker and target) in one batch spark once; fine at 60 Hz, revisit if render rates drop far below.
-let tickEvents: SimEvent[] = []
+// Every tick's events since the last render, each with its frame: a slow frame can run several
+// ticks, and state.events holds only the newest one (render3d/fx/ledger.ts keys them by frame).
+let tickEvents: { frame: number; events: SimEvent[] }[] = []
 function tick(): void {
   const inputs = readInputs()
   state = step(state, inputs, prevInputs, MAIN_STAGE)
   prevInputs = inputs
-  tickEvents.push(...state.events)
+  if (state.events.length > 0) tickEvents.push({ frame: state.frame, events: state.events })
 }
 
 function render(): void {
@@ -89,7 +87,7 @@ function render(): void {
   const dpr = window.devicePixelRatio || 1
   const v = resizeView(canvas.clientWidth, canvas.clientHeight, dpr)
   r3.resize(v.w, v.h, v.ratio)
-  r3.render(tickEvents.length > state.events.length ? { ...state, events: tickEvents } : state, now / 1000)
+  r3.render({ ...state, tickEvents }, now / 1000)
   tickEvents = []
   hud.update(state)
 }

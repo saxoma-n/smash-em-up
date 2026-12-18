@@ -136,7 +136,6 @@ export class Particles {
     this.list.push({ z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 20, size: 4, grow: 0, drag: 1, gravity: 0, c0: '#ffffff', c1: '#ffffff', alpha: 1, rot: 0, spin: 0, stretch: 0, frame: 0, owner: -1, ...p })
   }
   // Rollback: what frames after `frame` spawned fades out within 6 frames.
-  fadeAfter(frame: number): void { for (const p of this.list) if (p.frame > frame) p.life = Math.min(p.life, p.age + 6) }
   dropOwner(id: number): void { this.list = this.list.filter(p => p.owner !== id) }
   update(dt: number): void {
     this.list = this.list.filter(p => (p.age += dt) < p.life)

@@ -118,7 +118,7 @@ const HOT = '#fff6e0', ORANGE = '#ff7a1a', EMBER = '#ffb347', CODE = '#3dff7a', 
 
 // Draws moveEffects for every fighter: hot-air vent puffs, glitching code bursts along the up-smash
 // arc with a ribbon, the rising code column, the code ball, the hex reflector.
-export function createMoveFx(r: { fx: THREE.Group }, ledger: FxLedger): View3D & { fadeAfter(frame: number): void } {
+export function createMoveFx(r: { fx: THREE.Group }, ledger: FxLedger): View3D {
   const puffs = new Particles(new THREE.PlaneGeometry(1, 1), 260, { map: softDisc(64) })
   const embers = new Particles(new THREE.OctahedronGeometry(0.5), 120)
   const glyphs = new Batch(new THREE.BoxGeometry(1, 1, 1), 500)
@@ -238,7 +238,6 @@ export function createMoveFx(r: { fx: THREE.Group }, ledger: FxLedger): View3D &
       glyphs.end(); glows.end()
       puffs.update(dt); embers.update(dt); rising.update(dt)
     },
-    fadeAfter(frame) { puffs.fadeAfter(frame); embers.fadeAfter(frame); rising.fadeAfter(frame) },
     dispose() {
       for (const x of [puffs, embers, rising]) { r.fx.remove(x.batch.mesh); x.dispose() }
       r.fx.remove(glyphs.mesh); glyphs.dispose(); r.fx.remove(glows.mesh); glows.dispose()
