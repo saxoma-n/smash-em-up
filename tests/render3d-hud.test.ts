@@ -101,3 +101,13 @@ describe('controls footer fold', () => {
     expect(localStorage.getItem('smash.controls.open')).toBe('1')
   })
 })
+
+describe('MOVE_NAMES (moved from the Canvas HUD)', () => {
+  it('has a readable, unique name for every MOVE_ID', async () => {
+    const { MOVE_NAMES } = await import('../src/render3d/hud')
+    const { MOVE_IDS } = await import('../src/characters/types')
+    for (const id of [...MOVE_IDS, 'smash', 'special']) expect(MOVE_NAMES[id], id).toMatch(/^[a-z][a-z ]+$/)
+    expect(MOVE_NAMES.fsmash).toBe('forward smash')
+    expect(new Set(Object.values(MOVE_NAMES)).size).toBe(Object.keys(MOVE_NAMES).length)
+  })
+})

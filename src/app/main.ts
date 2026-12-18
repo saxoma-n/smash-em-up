@@ -4,6 +4,7 @@ import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
 import { controlsHtml } from '../render/controls'
 import { createBackdrop } from '../render3d/backdrop'
 import { fighterViews } from '../render3d/fighters'
+import { createDebug } from '../render3d/debug'
 import { createFx } from '../render3d/fx'
 import { initControlsFold, mountHud } from '../render3d/hud'
 import { createPost } from '../render3d/post'
@@ -14,7 +15,7 @@ import { resizeView } from '../render3d/view'
 import { MAIN_STAGE } from '../sim/stage'
 import { createGame, resetDummy } from '../sim/state'
 import { step } from '../sim/step'
-import { NEUTRAL, type FrameInput } from '../sim/types'
+import { NEUTRAL, type FrameInput, type SimEvent } from '../sim/types'
 import { FixedLoop } from './loop'
 import { dummyInput } from './mode'
 
@@ -27,6 +28,8 @@ r3.add(createStage3D(r3, MAIN_STAGE))
 r3.add(createContactShadows(r3, MAIN_STAGE))
 r3.add(fighterViews(r3, CHARACTERS))
 r3.add(createFx(r3, MAIN_STAGE))
+const dbg = createDebug(r3)
+r3.add(dbg)
 Object.assign(window, { __r3: r3 })
 
 // Training: the local player (P1, keyboard) against a standing dummy (P2); both picked in the corner.
@@ -47,7 +50,6 @@ picks.forEach((id, i) => {
   picker.append(label)
 })
 let prevInputs: FrameInput[] = [NEUTRAL, NEUTRAL]
-let debug = false
 let dummyShield = false
 const keys = new Set<string>()
 document.getElementById('controls')!.innerHTML = controlsHtml()
@@ -57,7 +59,7 @@ addEventListener('keydown', e => {
   if (GAME_KEYS.has(e.code)) e.preventDefault()
   if (e.repeat) return
   keys.add(e.code)
-  if (e.code === UI_KEYS.debug) { e.preventDefault(); debug = !debug }
+  if (e.code === UI_KEYS.debug) { e.preventDefault(); dbg.enabled = !dbg.enabled }
   if (e.code === UI_KEYS.reset) state = resetDummy(state)
   if (e.code === UI_KEYS.dummyShield) dummyShield = !dummyShield
 })
@@ -70,10 +72,16 @@ function readInputs(): FrameInput[] {
   return [readKeyboard(keys), dummyInput(dummyShield)]
 }
 
+// Events of every tick since the last render: a slow frame can run several ticks, and state.events
+// holds only the newest one, so effects would miss the earlier frames' hits.
+// shortcut: they reach the effects under the newest frame number, so two identical events (same kind,
+// attacker and target) in one batch spark once; fine at 60 Hz, revisit if render rates drop far below.
+let tickEvents: SimEvent[] = []
 function tick(): void {
   const inputs = readInputs()
   state = step(state, inputs, prevInputs, MAIN_STAGE)
   prevInputs = inputs
+  tickEvents.push(...state.events)
 }
 
 function render(): void {
@@ -81,7 +89,8 @@ function render(): void {
   const dpr = window.devicePixelRatio || 1
   const v = resizeView(canvas.clientWidth, canvas.clientHeight, dpr)
   r3.resize(v.w, v.h, v.ratio)
-  r3.render(state, now / 1000)
+  r3.render(tickEvents.length > state.events.length ? { ...state, events: tickEvents } : state, now / 1000)
+  tickEvents = []
   hud.update(state)
 }
 

@@ -381,7 +381,7 @@ test('held in the air: one air stall per airtime, still reflecting after the sta
 })
 
 test('every Ekansh move id has a MOVE_NAMES entry', async () => {
-  const { MOVE_NAMES } = await import('../src/render/hud')
+  const { MOVE_NAMES } = await import('../src/render3d/hud')
   for (const id of Object.keys(E.moves)) expect(MOVE_NAMES[id], id).toBeDefined()
 })
 

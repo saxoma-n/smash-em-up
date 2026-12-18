@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import { withRim } from '../rim'
+import { binaryScreen, brushedMetal, scuffedLeather, wovenFabric } from '../textures'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import type { GameState } from '../../sim/types'
 import { toWorld } from '../coords'
@@ -40,6 +42,12 @@ export function buildEkanshModel(): EkanshModel {
     frame: std('glassesFrame', '#121216', 0.35, 0.5),
     lens: new THREE.MeshPhysicalMaterial({ name: 'glassesLens', color: '#9fd8ff', roughness: 0.05, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.3 }),
   }
+  // Task 3's procedural PBR surfaces (woven fabric, scuffed leather, brushed metal), a scrolling-code
+  // screen, and the cool fresnel rim (rules.md §1) on everything that forms the silhouette.
+  const fabric = wovenFabric(64), leather = scuffedLeather(64), metal = brushedMetal(64)
+  for (const [mat, maps] of [[m.hoodie, fabric], [m.cuff, fabric], [m.trousers, fabric], [m.leather, leather], [m.metal, metal]] as const) Object.assign(mat, maps)
+  m.screen.emissiveMap = binaryScreen(64, 0)
+  for (const mat of [m.hoodie, m.cuff, m.trousers, m.skin, m.hair, m.leather, m.metal]) withRim(mat, '#9fc4ff')
   const root = new THREE.Group()
   root.name = 'ekansh'
   const joints = {} as Record<Joint, THREE.Object3D>

@@ -1,5 +1,5 @@
 import { KEY_LAYOUT, UI_KEYS } from '../input/keyboard'
-import { MOVE_NAMES } from './hud'
+import { MOVE_NAMES } from '../render3d/hud'
 
 const NAMED: Record<string, string> = {
   Comma: ',', Period: '.', Slash: '/', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',

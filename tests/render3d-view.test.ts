@@ -33,3 +33,28 @@ test('box fighters face their facing and hide when dead or waiting to respawn', 
   expect(world.children[0].scale.x).toBeLessThan(0)
   expect(world.children[1].visible).toBe(false)
 })
+
+test('debug boxes match sim geometry', async () => {
+  const { createDebug } = await import('../src/render3d/debug')
+  const { startMove } = await import('../src/sim/moves')
+  const { NEUTRAL } = await import('../src/sim/types')
+  const fx = new THREE.Group()
+  const dbg = createDebug({ fx })
+  const s = createGame(['tester', 'tester'], 3, 1)
+  const a = s.players[0]
+  a.x = 0; a.y = 0; a.facing = -1; a.grounded = true; a.status = 'idle'
+  const def = CHARACTERS.tester
+  startMove(a, 'jab', NEUTRAL, def)
+  a.statusFrame = def.moves.jab.hitboxes[0].activeFrom
+  dbg.update(s, 0)
+  expect(fx.children.filter(c => c.visible)).toHaveLength(0) // off until F3
+  dbg.enabled = true
+  dbg.update(s, 0)
+  const red = fx.children.filter(c => c.visible && c.userData.kind === 'hitbox')
+  expect(red).toHaveLength(1)
+  const hb = def.moves.jab.hitboxes[0]
+  const want = toWorld(a.x + a.facing * hb.x, a.y - (def.stats.height >> 1) + hb.y)
+  expect(red[0].position.x).toBeCloseTo(want.x)
+  expect(red[0].position.y).toBeCloseTo(want.y)
+  expect(fx.children.filter(c => c.visible && c.userData.kind === 'hurtbox')).toHaveLength(2)
+})

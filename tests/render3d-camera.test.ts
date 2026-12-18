@@ -69,3 +69,13 @@ test('resizeView caps the pixel ratio at 1.5 and keeps the aspect', () => {
   expect(resizeView(1280, 720, 1)).toEqual({ w: 1280, h: 720, ratio: 1 })
   expect(resizeView(0, 0, 2).w).toBeGreaterThanOrEqual(1)
 })
+
+test('cameraTarget ignores players waiting to respawn or out of the match', () => {
+  const s = createGame(['ekansh', 'tester'], 1, 1, { training: true })
+  s.players[1].respawn = 30
+  const base = cameraTarget(MAIN_STAGE, s, FOV, 16 / 9)
+  s.players[1].x = MAIN_STAGE.blast.right - f(20)
+  expect(cameraTarget(MAIN_STAGE, s, FOV, 16 / 9)).toEqual(base)
+  s.players[1].respawn = 0; s.players[1].status = 'dead'
+  expect(cameraTarget(MAIN_STAGE, s, FOV, 16 / 9)).toEqual(base)
+})

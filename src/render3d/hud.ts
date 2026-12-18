@@ -1,9 +1,18 @@
-import { MOVE_NAMES } from '../render/hud'
 import type { GameState } from '../sim/types'
 import { charDefOf } from './defs'
 
 // DOM HUD (rules.md §5): bottom-anchored player cards, the training last-hit readout and the result
 // banner. Styles live in index.html under "HUD cards"; tokens in docs/design/visual-world.md.
+
+// Generic display names for move ids (training last-hit readout, controls footer).
+export const MOVE_NAMES: Record<string, string> = {
+  jab: 'jab', ftilt: 'forward tilt', utilt: 'up tilt', dtilt: 'down tilt', dashattack: 'dash attack',
+  fsmash: 'forward smash', usmash: 'up smash', dsmash: 'down smash', smash: 'smash',
+  nair: 'neutral air', fair: 'forward air', bair: 'back air', uair: 'up air', dair: 'down air',
+  nspecial: 'neutral special', sspecial: 'side special', uspecial: 'up special', dspecial: 'down special',
+  special: 'special', dspecialLand: 'ground pound shockwave',
+  jab2: 'jab 2', jab3: 'jab 3', sspecialSmash: 'side special (smash)', nspecialFire: 'neutral special shot',
+}
 
 export const PLAYER_COLORS = ['#ff5a5a', '#4aa3ff', '#ffd84a', '#5de08a']
 

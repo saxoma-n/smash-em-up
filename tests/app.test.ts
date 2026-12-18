@@ -4,7 +4,7 @@ import { dummyInput } from '../src/app/mode'
 import { MOVE_IDS } from '../src/characters/types'
 import { KEY_LAYOUT, UI_KEYS } from '../src/input/keyboard'
 import { controlsHtml, keyLabel } from '../src/render/controls'
-import { MOVE_NAMES } from '../src/render/hud'
+import { MOVE_NAMES } from '../src/render3d/hud'
 import { BTN, NEUTRAL } from '../src/sim/types'
 import indexHtml from '../index.html?raw'
 
