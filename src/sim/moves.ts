@@ -123,7 +123,7 @@ function pickMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: Char
     const side = flicked(sx, stickX(prev)) ? 'sspecialSmash' : 'sspecial'
     const id = resolve(vertical ? (sy < 0 ? 'uspecial' : 'dspecial') : horizontal ? side : 'nspecial', def)
     const cs = id === 'nspecial' ? def.moves.nspecial.chargeSpecial : undefined
-    if (cs && (p.storedCharge >= cs.max || !p.grounded)) return fireMoveFor(cs, p.storedCharge) // full, or in the air: fire
+    if (cs && (p.storedCharge > 0 || !p.grounded)) return fireMoveFor(cs, p.storedCharge) // stored (any amount), or in the air: fire
     return id === 'uspecial' && p.upSpecialUsed === 1 ? null : id // once per airtime
   }
   return null
@@ -137,6 +137,7 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput, def
   p.moveId = moveId
   p.hitIds = []
   p.charge = 0
+  p.holdFrames = 0
   if (moveId === 'uspecial') p.upSpecialUsed = 1
   // Token Budget: spend the cost (nothing in cooldown, where only fallbacks start); emptying it
   // starts the cooldown (items.ts drops the tablet on that frame, tickResources refills at the end).
@@ -206,11 +207,12 @@ export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput
   // Hold loop: released inside from..to starts the release move; held at `to` goes back to `from`.
   const lp = def.moves[p.moveId]?.loop
   if (lp && p.statusFrame >= lp.from && p.statusFrame <= lp.to) {
-    if ((input.buttons & lp.button) === 0) { startMove(p, lp.release, input, def); return }
+    if ((input.buttons & lp.button) === 0 || (lp.max !== undefined && p.holdFrames >= lp.max)) { startMove(p, lp.release, input, def); return }
+    p.holdFrames++
     if (p.statusFrame === lp.to) { p.statusFrame = lp.from; p.hitIds = []; return }
   }
   const hold = def.moves[p.moveId]?.hold
-  if (hold && p.statusFrame === hold.frame && (input.buttons & hold.button) !== 0) return
+  if (hold && p.statusFrame === hold.frame && (input.buttons & hold.button) !== 0 && !(hold.max !== undefined && p.holdFrames >= hold.max)) { p.holdFrames++; return }
   const cf = def.moves[p.moveId]?.chargeFrame
   if (cf === p.statusFrame && p.charge < CHARGE_MAX && (input.buttons & (BTN.ATTACK | C_ANY)) !== 0) {
     p.charge++

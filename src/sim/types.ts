@@ -54,6 +54,7 @@ export interface PlayerState {
   holding: number // id of the player this one holds, -1 if none
   buried: number // frames left planted (status 'buried')
   item: number // index into GameState.items of the item held, -1 if none
+  holdFrames: number // frames the current move has been held (MoveDef.hold / loop); reset by startMove
 }
 
 // A projectile in flight. x/y is the box centre (fixed-point); kind indexes CharacterDef.projectiles

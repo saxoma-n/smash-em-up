@@ -108,13 +108,13 @@ export interface MoveDef {
   reflect?: { from: number; to: number; x: number; y: number; w: number; h: number; damageMul: number; speedMul: number }
   // Held moves: while statusFrame === hold.frame and `button` is held, the move does not advance
   // (minimum length = the move's own length; release plays the rest, e.g. the endlag).
-  hold?: { frame: number; button: number }
+  hold?: { frame: number; button: number; max?: number } // max: most frames it may be held (unlimited if absent)
   airStall?: { frames: number } // first use per airtime: vy = 0 and no gravity for `frames` frames
   // ATTACK pressed on statusFrame from..to cancels into next (jab chains); ATTACK still held at `to` starts heldNext.
   chain?: { next: string; from: number; to: number; heldNext?: string }
   // Hold loop (rapid jab): `button` held at statusFrame `to` jumps back to `from` (hitIds cleared);
   // released anywhere in from..to starts `release`.
-  loop?: { button: number; from: number; to: number; release: string }
+  loop?: { button: number; from: number; to: number; release: string; max?: number } // max: held frames before it releases on its own
   freefall?: true // ending the move airborne leaves the player helpless ('freefall') until landing
   freefallLandingLag?: number // landing lag out of that freefall (default 0)
   movable?: boolean // aerials: air drift still allowed while the move runs

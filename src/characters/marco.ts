@@ -145,13 +145,12 @@ export const MARCO: CharacterDef = {
     // lock that catches a foe (spat out by nspecialSpit) or captures a projectile, his own meatball
     // included, and re-fires it by stick. Releasing SPECIAL (or a tap) ends in nspecialSpit, 61 frames
     // in all on a tap.
-    // shortcut: the sim has no "held SPECIAL continues into another move", so the vacuum is a hold loop
-    // on nspecial's own frames 44..60 (nspecialVacuum is not a move) and is not capped at the doc's 120
-    // frames; give MoveDef.chain a button (or a hold-cap) and split it out when the sim gains one.
+    // shortcut: the vacuum is a hold loop on nspecial's own frames 44..60 (nspecialVacuum is not its own
+    // move; there is no "held SPECIAL continues into another move"), capped at the doc's 120 frames by loop.max.
     nspecial: {
       ...docMove(61, 30, 30),
       spawn: { frame: 29, kind: MEATBALL, x: f(30), y: f(-4) },
-      loop: { button: BTN.SPECIAL, from: 43, to: 60, release: 'nspecialSpit' },
+      loop: { button: BTN.SPECIAL, from: 43, to: 60, release: 'nspecialSpit', max: 76 }, // releases by frame 120 (doc: up to 120 frames)
       hitboxes: [dhb(60, -4, 100, 44, 0, 0, 0, 0, 8, 45, 61, 0, { pull: true, rehit: 4 })],
       lock: { from: 44, to: 60, x: f(50), y: f(-4), w: f(60), h: f(44), onCatch: 'nspecialSpit', captureProjectiles: true },
     },

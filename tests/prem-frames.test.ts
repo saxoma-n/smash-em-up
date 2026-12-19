@@ -171,8 +171,8 @@ test('dair spikes on 13-14 and launches sideways on 15-17', () => {
 const chargeThen = (k: number) => run(idle(), 10 + k + 3, { 0: SP, [9 + k]: SP }) // SPECIAL again on charge frame k
 // Fires the stage for `charge` (stored charge - 1, back in, SPECIAL on the first charge frame); opponent at dx px.
 function fireAt(charge: number, dx = 250): GameState[] {
-  const g = idle(); g.players[0].storedCharge = charge - 1; g.players[1].x = f(dx)
-  return run(g, 200, { 0: SP, 10: SP })
+  const g = idle(); g.players[0].storedCharge = charge; g.players[1].x = f(dx) // a stored charge fires on the press
+  return run(g, 200, { 0: SP })
 }
 test('Prompt Generation: the stage is the charge reached (Token 1-39, Paragraph 40-84, Orb 85-139, Full Output 140)', () => {
   const at = (k: number) => chargeThen(k)[9 + k].players[0].moveId
@@ -193,10 +193,10 @@ test('Prompt Generation: 20 frames from neutral, 10 when stored, shield stores i
   expect(spawnAt(run(idle(), 30, { 0: SP, 10: SP }))).toBe(20)
   const g = idle(); g.players[0].storedCharge = 140 // full: SPECIAL fires straight away
   expect(spawnAt(run(g, 20, { 0: SP }))).toBe(10)
-  const part = idle(); part.players[0].storedCharge = 50 // stored part-way: 10 frames back in, then fire
-  const ps = run(part, 30, { 0: SP, 10: SP })
-  expect(ps[10].players[0].moveId).toBe('nspecialParagraph')
-  expect(spawnAt(ps)).toBe(20)
+  const part = idle(); part.players[0].storedCharge = 50 // stored part-way also fires straight away ("startup after storing: 10")
+  const ps = run(part, 30, { 0: SP })
+  expect(ps[0].players[0].moveId).toBe('nspecialParagraph')
+  expect(spawnAt(ps)).toBe(10)
   const shield = run(idle(), 40, { 0: SP, 30: btn(BTN.SHIELD) })
   expect(shield[30].players[0].storedCharge).toBe(21)
   expect(shield[33].players[0].status).toBe('landing')

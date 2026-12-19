@@ -146,7 +146,8 @@ export function stepProjectiles(state: GameState, defs: Record<string, Character
     pr.x += pr.vx
     pr.y += pr.vy
     const hold = owner.status === 'attack' && owner.moveId !== null ? odef.moves[owner.moveId]?.hold : undefined
-    if (!(pd.sustain && hold && owner.statusFrame === hold.frame)) pr.life--
+    // Sustained only on frames the owner actually holds the move (holdFrames counts those).
+    if (!(pd.sustain && hold && owner.statusFrame === hold.frame && owner.holdFrames > 0)) pr.life--
     pr.age++
     if (pd.floor && pr.vy >= 0) {
       const top = floorCrossed(stage, pr.x, bottom, pr.y + half)

@@ -163,7 +163,7 @@ export const PREM: CharacterDef = {
     nspecialOrb: fire(46, ORB, 25),
     // Full Output: holding SPECIAL on doc frame 11 holds the move and keeps the beam alive (sustain).
     // The 600 px beam starts at the hand (its centre 300 px further).
-    nspecialBeam: { ...fire(54, BEAM, 40), hold: { frame: 10, button: BTN.SPECIAL }, spawn: { frame: 9, kind: BEAM, x: f(320), y: f(-6) } },
+    nspecialBeam: { ...fire(54, BEAM, 40), hold: { frame: 10, button: BTN.SPECIAL, max: 80 }, spawn: { frame: 9, kind: BEAM, x: f(320), y: f(-6) } },
     // Side Special, Syntax Error: the warning icon flies diagonally down, landing ~2 character lengths ahead.
     sspecial: { ...docMove(63, 17, 17), hitboxes: [], energy: { cost: 20 }, spawn: { frame: 16, kind: ICON, x: f(16), y: f(-10) } },
     // Up Special, Cloud Upload: two code pulses straight under his feet push him up (slight drift), then freefall.
@@ -198,10 +198,9 @@ export const PREM: CharacterDef = {
     },
     // BEAM: a full-stage (600 px) piercing beam straight ahead, 18.0% once (10-34). Held: the beam stays
     // and hits again every 26 frames for 0.7% (4 more hits by about 80 frames of holding = 20.8%).
-    // life 25, not 26: sustain also skips the countdown on the one frame the move passes its hold frame unheld.
-    // shortcut: nothing caps the hold, so holding past ~105 frames keeps adding 0.7% hits; upgrade with a hold limit in the sim.
+    // life = doc's 25 active frames + 1. Held, the beam lives on (sustain), capped by the fire move's hold.max.
     {
-      move: 'nspecialBeam', w: f(600), h: f(14), vx: 0, vy: 0, gravity: 0, life: 25, damage: 180, baseKb: f(6), kbGrowth: f(8.5), angle: 30, hitstun: 22,
+      move: 'nspecialBeam', w: f(600), h: f(14), vx: 0, vy: 0, gravity: 0, life: 26, damage: 180, baseKb: f(6), kbGrowth: f(8.5), angle: 30, hitstun: 22,
       pierce: true, rehit: 26, decay: { after: 25, damage: 7 }, sustain: true,
     },
     // ICON: the red warning icon, angled down; on a body, shield or the floor it becomes the PILLAR (its touch only holds, 0%).
