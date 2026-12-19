@@ -20,6 +20,13 @@
 //  - uspecial: pulse 1 meteor 8-10 and launcher 11-20 both 7.0% (doc gives one damage for the pulse; listed as two hits).
 //    Pulse 2 "fires on frame 18" with no end frame: listed 18-18. adv not given.
 //  - dspecial: active 15-18, total 59; the five drain ticks (2.8-4.2% each) have no frame numbers; hits [] . adv not given.
+// Task 4 rulings (edits to the transcription above):
+//  - nspecialToken/Paragraph/Orb/Beam: projectiles whose active frames (10-35, 10-50, 10-79, 10-34) run past the
+//    fire move; hits [] here, the projectile windows (Token 5.5% x26 frames, Paragraph 10.5% x41, Orb 70, Beam 18.0% x25)
+//    are checked by tests/prem-frames.test.ts.
+//  - utilt: split into the arc's three positions (7-8 front, 9-11 overhead, 12-13 behind), one hit.
+//  - dair: plastic damage 7.0% / 5.0% (the doc gives none; about the plastic/energized ratio of the other aerials).
+//  - jabRapidEnd: total 30 (pulse on 6, 24 frames of endlag) instead of the placeholder 6.
 
 import type { DocMove } from './ekansh-doc'
 
@@ -28,9 +35,9 @@ export const PREM_DOC: Record<string, DocMove> = {
   jab2: { total: 26, hits: [{ from: 4, to: 6, damage: 25 }] },
   jab3: { total: 37, hits: [{ from: 6, to: 8, damage: 60 }] },
   jabRapid: { total: 5, hits: [{ from: 5, to: 5, damage: 10 }] },
-  jabRapidEnd: { total: 6, hits: [{ from: 6, to: 6, damage: 40 }] },
+  jabRapidEnd: { total: 30, hits: [{ from: 6, to: 6, damage: 40 }] }, // ruling: total 30 (placeholder 6 left no endlag)
   ftilt: { total: 34, adv: -15, hits: [{ from: 9, to: 11, damage: 75 }] },
-  utilt: { total: 34, adv: -18, hits: [{ from: 7, to: 13, damage: 60 }] },
+  utilt: { total: 34, adv: -18, hits: [{ from: 7, to: 8, damage: 60 }, { from: 9, to: 11, damage: 60 }, { from: 12, to: 13, damage: 60 }] }, // ruling: the arc's three positions
   dtilt: { total: 24, adv: -12, hits: [{ from: 7, to: 8, damage: 60 }] },
   dashattack: { total: 41, adv: -20, hits: [{ from: 8, to: 10, damage: 100 }, { from: 11, to: 13, damage: 65 }] },
   // Smashes
@@ -51,13 +58,13 @@ export const PREM_DOC: Record<string, DocMove> = {
   bairE: { total: 41, landingLag: 12, adv: -6, hits: [{ from: 9, to: 11, damage: 150 }] },
   uair: { total: 41, landingLag: 11, hits: [{ from: 10, to: 14, damage: 80 }] },
   uairE: { total: 41, landingLag: 11, adv: -6, hits: [{ from: 10, to: 14, damage: 130 }] },
-  dair: { total: 52, landingLag: 16, hits: [] },
+  dair: { total: 52, landingLag: 16, hits: [{ from: 13, to: 14, damage: 70 }, { from: 15, to: 17, damage: 50 }] }, // ruling: plastic 7.0 / 5.0
   dairE: { total: 52, landingLag: 16, adv: -8, hits: [{ from: 13, to: 14, damage: 120 }, { from: 15, to: 17, damage: 80 }] },
   // Specials
-  nspecialToken: { total: 46, hits: [{ from: 10, to: 35, damage: 55 }] },
-  nspecialParagraph: { total: 46, hits: [{ from: 10, to: 46, damage: 105 }] },
+  nspecialToken: { total: 46, hits: [] }, // projectiles: tests/prem-frames.test.ts checks their windows
+  nspecialParagraph: { total: 46, hits: [] },
   nspecialOrb: { total: 46, hits: [] },
-  nspecialBeam: { total: 54, hits: [{ from: 10, to: 34, damage: 180 }] },
+  nspecialBeam: { total: 54, hits: [] },
   sspecial: { total: 63, adv: -21, hits: [] },
   uspecial: { total: 42, landingLag: 16, hits: [
     { from: 8, to: 10, damage: 70 }, { from: 11, to: 20, damage: 70 }, { from: 18, to: 18, damage: 50 },
