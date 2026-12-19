@@ -96,7 +96,7 @@ export function updateLocks(s: GameState, inputs: readonly FrameInput[], frozen:
     if (lock.captureProjectiles) {
       const r = def.moves[lock.onCatch]?.release
       for (const pr of s.projectiles) {
-        if (pr.owner === h.id) continue
+        if (pr.owner === h.id && pr.reflected > 0) continue // own projectiles (Marco's meatball) are captured once
         const ps = projectileStats(projectileDef(s, pr, defs), pr)
         if (!overlaps(bx, by, lock.w, lock.h, pr.x, pr.y, ps.w, ps.h)) continue
         const angle = r ? (r.dirByStick ? stickDir(inputs[h.id], h.facing) : r.angle) : 0
@@ -107,6 +107,7 @@ export function updateLocks(s: GameState, inputs: readonly FrameInput[], frozen:
         pr.vx = h.facing * fmul(speed, cosFP(angle)) + 0
         pr.vy = -fmul(speed, sinFP(angle)) + 0
         pr.dmgScale = fmul(pr.dmgScale, 384)
+        pr.reflected++
         pr.hits = []
       }
     }
