@@ -132,7 +132,7 @@ export interface MoveDef {
   energy?: { cost: number; fallback?: string }
   // Lock (sim/locks.ts): on statusFrame from..to the first opponent whose body overlaps the box (body
   // centre offset, facing right) is held at the box centre and the holder starts onCatch.
-  // captureProjectiles: opponent projectiles in the box are re-fired as onCatch's release aims.
+  // captureProjectiles: projectiles in the box (opponents', or the holder's own once) are re-fired as onCatch's release aims.
   lock?: { from: number; to: number; x: number; y: number; w: number; h: number; onCatch: string; captureProjectiles?: true }
   // On a holding move: `count` ticks, one every `every` frames, of lerp(min, max, holder percent / 150%)
   // tenths (x behindMul / 256 if the victim faces away); the holder heals the same amount.
