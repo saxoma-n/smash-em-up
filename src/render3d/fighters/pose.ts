@@ -78,6 +78,116 @@ export const MOVE_POSES: Record<string, MovePose> = {
   dspecial: mv({ ...both(0.5, 1.5) }, { ...both(1.5, 0.2, 0.3), spine: 0.05, lid: -3.0 }),
 }
 
+// Prem: the cursor stylus rides in handR along the forearm (as the laptop does), so shoulderR + elbowR +
+// handR is the blade's direction. The left hand is the one he casts from (neutral special, drain).
+const fwd = (s: number, e = 0): Z => ({ shoulderR: s, elbowR: e })
+const castL: Z = { shoulderL: 1.55, elbowL: 0.05 }
+const premNspecialFire = (lean: number): MovePose => mv({ ...castL, shoulderL: 1.2, elbowL: 0.9, ...fwd(-0.3, 1.4), head: -0.1 },
+  { ...castL, ...fwd(-0.5, 0.8), spine: -lean, ...(lean > 0.2 ? lunge : {}) })
+export const PREM_POSES: Record<string, MovePose> = {
+  // Jabs: a poke, a backhand slash, then a point-blank burst from both hands.
+  jab: mv({ ...fwd(0.3, 1.7), spine: 0.1 }, { ...fwd(1.5, 0.05), spine: -0.12, hipR: 0.2 }),
+  jab2: mv({ ...fwd(1.5, 0.1) }, { ...fwd(0.7, 1.9), chest: 0.2, spine: 0.1 }),
+  jab3: mv({ ...fwd(0.1, 2.0), shoulderL: 0.2, elbowL: 1.8, spine: 0.2 }, { ...fwd(1.55, 0), ...castL, spine: -0.25, ...lunge }),
+  // Rapid jab: a stream of stabs (the sweep jitters the blade up and down the target), then a lunging pulse.
+  jabRapid: mv({ ...fwd(0.5, 1.4) }, { ...fwd(1.3, 0.1), spine: -0.1 }, { ...fwd(1.8, 0.1), spine: -0.15 }),
+  jabRapidEnd: mv({ ...fwd(0.2, 1.8), spine: 0.15 }, { ...fwd(1.6, 0), spine: -0.25, ...lunge }),
+  // Forward tilt: a crisp horizontal slash at chest height.
+  ftilt: mv({ ...fwd(-0.4, 1.3), spine: 0.15, chest: 0.15 }, { ...fwd(1.55, 0), spine: -0.2, ...lunge }),
+  // Up tilt: a tight overhead crescent, front to back.
+  utilt: mv({ ...fwd(0.6, 1.0), ...crouch, spine: 0 }, { ...fwd(2.0, 0.1), spine: 0.1 }, { ...fwd(4.2, 0.1), spine: 0.25, head: 0.25 }),
+  dtilt: mv({ ...fwd(0.4, 1.2), ...crouch }, { ...fwd(1.35, 0), ...crouch, spine: -0.55 }),
+  dashattack: mv({ ...fwd(0.2, 1.6), spine: -0.2 }, { ...fwd(1.55, 0), spine: -0.5, hipR: 0.9, kneeR: -0.4, hipL: -0.7, kneeL: -0.6, shoulderL: -0.8 }),
+  // Forward smash: blade wound behind the hip, then a full-length lunge.
+  fsmash: mv({ ...fwd(-1.1, 0.8), spine: 0.3, chest: 0.2, shoulderL: 0.9, elbowL: 0.6, hipL: 0.3, hipR: -0.3, kneeL: -0.4 },
+    { ...fwd(1.6, 0), spine: -0.3, ...lunge, shoulderL: -0.9 }),
+  // Up smash: a scoop beside the chest that carries straight up overhead.
+  usmash: mv({ ...fwd(0.2, 1.4), ...crouch }, { ...fwd(1.2, 0.3), spine: 0 }, { ...fwd(3.1, 0), spine: 0.15, head: 0.35, shoulderL: -0.6 }),
+  // Down smash: blade raised, slammed into the floor in front.
+  dsmash: mv({ ...fwd(2.9, 0.3), ...crouch, spine: 0.15 }, { ...fwd(0.95, 0), ...crouch, spine: -0.55 }),
+  // Neutral air: front hit, then over the top to the back hit.
+  nair: mv({ ...fwd(0.6, 1.2), ...tuck }, { ...fwd(1.6, 0), ...tuck }, { ...fwd(4.7, 0), ...tuck, chest: 0.2 }),
+  // Forward air: a vertical arc from below to above in front.
+  fair: mv({ ...fwd(-0.2, 1.4), ...tuck }, { ...fwd(0.4, 0), spine: -0.25, hipR: 0.6, kneeR: -0.8 }, { ...fwd(2.6, 0), spine: 0.1, hipR: 0.4, kneeR: -0.6 }),
+  // Back air: the blade thrust straight back at torso height.
+  bair: mv({ ...fwd(1.2, 1.5), head: -0.2 }, { ...fwd(-1.6, 0), chest: 0.25, spine: 0.2, hipL: -0.8, hipR: 0.3, shoulderL: 1.0 }),
+  // Up air: a wide crescent overhead from front to back.
+  uair: mv({ ...fwd(0.5, 1.3), ...tuck }, { ...fwd(1.9, 0), head: 0.2 }, { ...fwd(4.4, 0), head: 0.35, spine: 0.15, kneeL: -0.5, kneeR: -0.7 }),
+  // Down air: blade raised, then thrust straight down beneath him.
+  dair: mv({ ...fwd(2.7, 0.5), ...tuck }, { ...fwd(0.02, 0), hipL: 0.8, hipR: -0.5, kneeL: -0.6, kneeR: -0.4, head: -0.3 }),
+  // Neutral special: typing at the tablet while it charges, then the stage fired from the outstretched left hand.
+  nspecial: mv({ shoulderL: 1.2, elbowL: 0.9, ...fwd(0.9, 1.0), head: -0.2, hipL: 0.3, kneeL: -0.5 }, { ...castL, ...fwd(-0.4, 0.8) }),
+  nspecialToken: premNspecialFire(0.1),
+  nspecialParagraph: premNspecialFire(0.15),
+  nspecialOrb: premNspecialFire(0.25),
+  nspecialBeam: mv({ ...castL, shoulderL: 1.0, elbowL: 1.0, ...fwd(1.0, 1.0), spine: 0.2 }, { ...castL, ...fwd(1.5, 0.1), spine: -0.3, ...lunge }),
+  // Side special: the error icon flung diagonally down in front.
+  sspecial: mv({ ...fwd(2.6, 0.8), spine: 0.15 }, { ...fwd(1.0, 0), spine: -0.35, ...lunge }),
+  // Up special: the stylus pointed straight down, pulsing code under his feet.
+  uspecial: mv({ ...fwd(0.8, 1.2), ...crouch }, { ...fwd(0.02, 0), shoulderL: 0.9, elbowL: 0.4, hipL: 0.15, hipR: -0.1, kneeL: -0.4, kneeR: -0.5, head: 0.2 }),
+  // Down special: the left hand snatches in front at chest height, then drains the held victim.
+  dspecial: mv({ shoulderL: 0.3, elbowL: 1.6, ...fwd(0.4, 1.3) }, { ...castL, ...fwd(0.2, 1.2), spine: -0.2, ...lunge }),
+  dspecialDrain: mv({ ...castL, shoulderL: 1.4, elbowL: 0.4, ...fwd(1.0, 0.9) }, { ...castL, shoulderL: 1.4, elbowL: 0.4, ...fwd(1.3, 0.4), spine: 0.15, head: -0.1 }),
+}
+
+// The plastic smashes and the energized (flicked) aerials move like their counterparts.
+for (const k of ['fsmash', 'usmash', 'dsmash']) PREM_POSES[`${k}Plastic`] = PREM_POSES[k]
+for (const k of ['nair', 'fair', 'bair', 'uair', 'dair']) PREM_POSES[`${k}E`] = PREM_POSES[k]
+
+// Marco: bare fists (handR holds the pasta maker for the neutral special). Arms are short on a big body,
+// so swings read through the shoulders and the torso.
+const fists = (s: number, e: number): Z => ({ shoulderR: s, elbowR: e, shoulderL: s, elbowL: e })
+const flop: Z = { pelvis: -1.25, ...fists(2.7, 0.2), hipL: -0.3, hipR: -0.2, kneeL: -0.3, kneeR: -0.4, head: 0.6 }
+const mJab3 = mv({ shoulderR: 0.1, elbowR: 2.0, spine: 0.2, chest: 0.2 }, { shoulderR: 1.55, elbowR: 0, spine: -0.25, ...lunge })
+export const MARCO_POSES: Record<string, MovePose> = {
+  // Jabs: a backhand, the other hand, then a heavy straight punch.
+  jab: mv({ shoulderR: 0.5, elbowR: 1.9 }, { shoulderR: 1.45, elbowR: 0.3, spine: -0.1 }),
+  jab2: mv({ shoulderL: 0.5, elbowL: 1.9, shoulderR: 1.0, elbowR: 1.0 }, { shoulderL: 1.45, elbowL: 0.3, spine: -0.1 }),
+  jab3: mJab3,
+  // Forward tilt: a heavy backhand slap.
+  ftilt: mv({ shoulderR: -0.7, elbowR: 0.6, chest: 0.3, spine: 0.1 }, { shoulderR: 1.6, elbowR: 0.1, chest: -0.2, spine: -0.2, ...lunge }),
+  // Up tilt: a huge overhead clap.
+  utilt: mv({ ...fists(0.9, 0.3), ...crouch, spine: 0 }, { ...fists(2.3, 0.1) }, { ...fists(3.1, 0.1), head: 0.2 }),
+  // Down tilt: drops low and slams the floor in front with both fists.
+  dtilt: mv({ ...fists(2.4, 0.5), ...crouch }, { ...fists(1.0, 0), ...crouch, spine: -0.6 }),
+  // Dash attack: a full-body flying belly flop.
+  dashattack: mv({ ...fists(-0.5, 0.6), ...crouch }, flop),
+  // Forward smash: wound back, then a two-fisted haymaker.
+  fsmash: mv({ ...fists(-0.6, 1.5), spine: 0.35, chest: 0.2, hipL: 0.3, hipR: -0.3, kneeL: -0.4 }, { ...fists(1.55, 0), spine: -0.35, ...lunge }),
+  // Up smash: a headbutt straight up, then the belly flop down on the floor around him.
+  usmash: mv({ ...crouch, ...fists(-0.4, 0.8), head: -0.3 }, { spine: 0.2, neck: 0.3, head: 0.6, ...fists(-0.5, 0.3), hipL: 0, hipR: 0 },
+    { pelvis: -0.5, ...fists(1.9, 0.2), ...crouch, head: 0.3 }),
+  usmashLand: mv({ pelvis: -0.5, ...fists(1.9, 0.2), ...crouch }, { pelvis: -0.4, ...fists(1.6, 0.2), ...crouch }),
+  // Down smash: a hop with arms raised, then a ground-shaking belly flop.
+  dsmash: mv({ ...tuck, ...fists(2.8, 0.4), spine: 0.2 }, { ...crouch, pelvis: -0.35, ...fists(1.8, 0), spine: -0.4 }),
+  dsmashLand: mv({ ...crouch, pelvis: -0.35, ...fists(1.8, 0) }, { ...crouch, pelvis: -0.3, ...fists(1.5, 0.2) }),
+  // Neutral air: the whole doughy torso puffed out, arms and legs flung wide.
+  nair: mv({ ...tuck, ...fists(1.2, 1.4), spine: -0.2 }, { ...fists(-0.6, 0.1), hipL: 0.7, hipR: -0.6, kneeL: -0.2, kneeR: -0.2, spine: 0.25, head: 0.2 }),
+  // Forward air: a two-footed dropkick.
+  fair: mv({ ...tuck, ...fists(1.0, 1.0) }, { hipL: 1.5, hipR: 1.45, kneeL: -0.05, kneeR: -0.05, spine: 0.45, ...fists(-0.6, 0.4), head: -0.2 }),
+  // Back air: a haymaker swung back over the shoulder.
+  bair: mv({ shoulderR: 1.4, elbowR: 1.6, chest: -0.2 }, { shoulderR: -2.2, elbowR: 0.2, chest: 0.3, spine: 0.15, hipL: -0.6, hipR: 0.4 }),
+  // Up air: a mid-air headbutt straight up.
+  uair: mv({ ...tuck, head: -0.3, ...fists(0.4, 1.2) }, { ...tuck, spine: 0.3, neck: 0.3, head: 0.6, ...fists(-0.5, 0.3) }),
+  // Down air: both boots stomped straight down, arms flung up.
+  dair: mv({ ...tuck, ...fists(1.2, 1.0) }, { hipL: 0.15, hipR: -0.1, kneeL: 0, kneeR: 0, ...fists(2.6, 0.3), head: -0.35, spine: -0.1 }),
+  // Neutral special: the pasta maker braced in both hands; fire, vacuum, then spit.
+  nspecial: mv({ ...fists(0.9, 1.0), spine: 0.1 }, { ...fists(1.5, 0.15), spine: 0.15, hipL: 0.3, kneeL: -0.4 }),
+  nspecialVacuum: mv({ ...fists(1.3, 0.4), spine: 0.15 }, { ...fists(1.45, 0.2), spine: 0.25, hipL: 0.5, kneeL: -0.7, head: -0.1 }),
+  nspecialSpit: mv({ ...fists(1.1, 0.6), spine: 0.2 }, { ...fists(1.6, 0), spine: -0.3, ...lunge }),
+  // Side special: the hat whipped off the head and thrown flat like a boomerang; the catch reaches up for it.
+  sspecial: mv({ shoulderR: 2.9, elbowR: 1.2, spine: 0.15, chest: 0.2 }, { shoulderR: 1.6, elbowR: 0, spine: -0.25, chest: -0.2, ...lunge }),
+  sspecialCatch: mv({ shoulderR: 2.4, elbowR: 0.6 }, { shoulderR: 2.9, elbowR: 1.5, head: 0.2 }),
+  // Up special: arms out for balance while the rotor pack lifts him.
+  uspecial: mv({ ...crouch, ...fists(0.5, 0.8) }, { ...fists(1.8, 0.5), hipL: 0.3, hipR: -0.1, kneeL: -0.5, kneeR: -0.3, head: 0.25 }),
+  // Down special: belly puffed out (leaning back, arms wide), and the counter's belly-bump.
+  dspecial: mv({ ...fists(0.4, 1.2) }, { ...fists(-0.6, 0.6), spine: 0.3, head: -0.15, hipL: 0.2, kneeL: -0.3 }),
+  dspecialCounter: mv({ ...fists(-0.6, 0.6), spine: 0.3 }, { ...fists(-0.9, 0.3), spine: -0.35, pelvis: -0.15, ...lunge }),
+}
+
+// Pose tables per character (Ekansh's keeps its old name).
+export const POSES: Record<string, Record<string, MovePose>> = { ekansh: MOVE_POSES, prem: PREM_POSES, marco: MARCO_POSES }
+
 // Status poses (no move running).
 const STATUS: Record<string, Z> = {
   jumpsquat: { ...crouch, spine: -0.3 },
@@ -109,7 +219,7 @@ const TUMBLE_HITSTUN = 30
 // and tumble spin; statusFrame does not advance outside moves. Every joint is present in the result.
 export function poseFor(p: PlayerState, def: CharacterDef, t = 0): Pose {
   if (p.status === 'attack' && p.moveId) {
-    const m = def.moves[p.moveId], mp = MOVE_POSES[p.moveId]
+    const m = def.moves[p.moveId], mp = (POSES[def.id] ?? MOVE_POSES)[p.moveId]
     if (!m || !mp) return withRest({})
     const ant = withRest(mp.anticipation), strike = withRest(mp.strike)
     const cs = m.chargeSpecial
@@ -123,8 +233,8 @@ export function poseFor(p: PlayerState, def: CharacterDef, t = 0): Pose {
     const end = mp.sweep ? withRest(mp.sweep) : strike
     if (p.statusFrame <= last) {
       if (!mp.sweep || p.statusFrame === m.startup) {
-        // Overclock Thruster: the body leans along the steered thrust (90 = straight up).
-        return p.moveId === 'uspecial' ? add(strike, { pelvis: -((90 - p.thrustAngle) * Math.PI) / 180 }) : strike
+        // Steered up specials (Overclock Thruster): the body leans along the thrust (90 = straight up).
+        return p.moveId === 'uspecial' && m.thrust ? add(strike, { pelvis: -((90 - p.thrustAngle) * Math.PI) / 180 }) : strike
       }
       return lerp(strike, end, (p.statusFrame - m.startup) / Math.max(1, last - m.startup))
     }

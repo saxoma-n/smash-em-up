@@ -157,7 +157,7 @@ export function buildEkanshModel(): EkanshModel {
 }
 
 // Face decals (small dark emissive meshes on the front of the head, +x): brows, eyes, mouth.
-function buildFace(f: Face, g: THREE.Group, dark: THREE.Material, white: THREE.Material): void {
+export function buildFace(f: Face, g: THREE.Group, dark: THREE.Material, white: THREE.Material): void {
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, sx = 1, sy = 1, sz = 1) => {
     const o = new THREE.Mesh(geo, mat)
     o.position.set(x, y, z)
