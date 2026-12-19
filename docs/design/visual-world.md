@@ -41,7 +41,8 @@ The card holds these parts:
 2. **Tag:** the emblem (inline SVG: `</>` for Ekansh, a square for the temporary boxes) and `P# NAME`, in the player colour.
 3. **Percent:** the whole number at 3.4em, then `.N` and `%` at half that size, anchored bottom-right.
 4. **Stocks:** 0.7em dots in the player colour. A lost stock dims to 18%. Training has none.
-5. **Out:** a card whose player has no stocks left drops to 40% opacity in grayscale.
+5. **Meter** (only for fighters that have one): a 4.7em bar with a small label above it, between the tag and the stocks. Prem shows `Tokens N` as a teal bar (100 → 0). In "Context Limit Reached" the label reads `Context Limit` and the bar turns red and refills over the 660 cooldown frames. Marco shows `Armor N` as an orange bar; at 0 it reads `Armor broken` in red. Only the fill's `scaleX` and the label text change per frame.
+6. **Out:** a card whose player has no stocks left drops to 40% opacity in grayscale.
 
 Cards sit in an equal-column grid 2.6em above the bottom edge. They are built once per roster, and each frame only text, `--heat` and classes change. Nothing re-lays out.
 

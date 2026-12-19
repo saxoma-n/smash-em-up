@@ -36,6 +36,7 @@ Object.assign(window, { __r3: r3 })
 const picks = ['ekansh', 'marco']
 let state = createGame(picks, 1, Date.now() >>> 0, { training: true })
 const picker = document.getElementById('picker')!
+const controls = document.getElementById('controls')!
 picks.forEach((id, i) => {
   const label = document.createElement('label')
   label.textContent = i === 0 ? 'You ' : ' Dummy '
@@ -44,6 +45,7 @@ picks.forEach((id, i) => {
   sel.addEventListener('change', () => {
     picks[i] = sel.value
     state = createGame(picks, 1, Date.now() >>> 0, { training: true })
+    if (i === 0) controls.innerHTML = controlsHtml(picks[0])
     sel.blur() // keep game keys from changing the selection
   })
   label.append(sel)
@@ -52,7 +54,7 @@ picks.forEach((id, i) => {
 let prevInputs: FrameInput[] = [NEUTRAL, NEUTRAL]
 let dummyShield = false
 const keys = new Set<string>()
-document.getElementById('controls')!.innerHTML = controlsHtml()
+controls.innerHTML = controlsHtml(picks[0])
 initControlsFold(document.getElementById('controls-toggle') as HTMLButtonElement, document.getElementById('controls')!)
 
 addEventListener('keydown', e => {

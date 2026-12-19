@@ -1,4 +1,4 @@
-import type { GameState } from '../sim/types'
+import type { GameState, PlayerState } from '../sim/types'
 import { charDefOf } from './defs'
 
 // DOM HUD (rules.md §5): bottom-anchored player cards, the training last-hit readout and the result
@@ -12,6 +12,15 @@ export const MOVE_NAMES: Record<string, string> = {
   nspecial: 'neutral special', sspecial: 'side special', uspecial: 'up special', dspecial: 'down special',
   special: 'special', dspecialLand: 'ground pound shockwave',
   jab2: 'jab 2', jab3: 'jab 3', sspecialSmash: 'side special (smash)', nspecialFire: 'neutral special shot',
+  // Prem
+  jabRapid: 'rapid jab', jabRapidEnd: 'rapid jab finisher',
+  fsmashPlastic: 'plastic forward smash', usmashPlastic: 'plastic up smash', dsmashPlastic: 'plastic down smash',
+  nairE: 'energized neutral air', fairE: 'energized forward air', bairE: 'energized back air',
+  uairE: 'energized up air', dairE: 'energized down air',
+  nspecialToken: 'token', nspecialParagraph: 'paragraph', nspecialOrb: 'context orb', nspecialBeam: 'full output',
+  dspecialDrain: 'context drain',
+  // Marco
+  nspecialVacuum: 'pasta vacuum', nspecialSpit: 'vacuum spit', sspecialCatch: 'hat catch', dspecialCounter: 'marinara counter',
 }
 
 export const PLAYER_COLORS = ['#ff5a5a', '#4aa3ff', '#ffd84a', '#5de08a']
@@ -26,6 +35,28 @@ export interface HudCard {
   heat: string
   stocks: number | null // null in training
   out: boolean
+  meter: HudMeter | null // Prem's Token Budget / Marco's Carb Armor; null for characters without one
+}
+
+export interface HudMeter {
+  kind: 'tokens' | 'armor'
+  fill: number // 0..1: the bar (tokens, or refill progress in cooldown, or armor)
+  label: string
+  state: 'ok' | 'cooldown' | 'broken'
+}
+
+// shortcut: a broken armor pool (0) shows 'broken' until it regenerates; the sim has no separate dizzy flag to read.
+export function meterOf(p: PlayerState): HudMeter | null {
+  const st = charDefOf(p.charId).stats
+  if (st.tokens) {
+    if (p.tokenCooldown > 0) return { kind: 'tokens', fill: 1 - p.tokenCooldown / st.tokens.cooldown, label: 'Context Limit', state: 'cooldown' }
+    return { kind: 'tokens', fill: p.tokens / st.tokens.max, label: `Tokens ${p.tokens}`, state: 'ok' }
+  }
+  if (st.armor) {
+    const fill = p.armorHp / st.armor.max
+    return { kind: 'armor', fill, label: p.armorHp > 0 ? `Armor ${Math.ceil(p.armorHp / 10)}` : 'Armor broken', state: p.armorHp > 0 ? 'ok' : 'broken' }
+  }
+  return null
 }
 
 // Damage heat stops (percent, colour): white, yellow, orange, deep red; linear between stops.
@@ -57,6 +88,7 @@ export function hudModel(s: GameState): HudCard[] {
       heat: heatColor(p.percent / 10),
       stocks: s.training ? null : p.stocks,
       out: !s.training && p.stocks <= 0,
+      meter: meterOf(p),
     }
   })
 }
@@ -71,7 +103,7 @@ const silhouette = (fill: string) =>
   `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="16" r="8" fill="${fill}"/>` +
   `<path d="M10 48c0-11 6-20 14-20s14 9 14 20z" fill="${fill}"/></svg>`
 
-interface CardEls { el: HTMLElement; whole: HTMLElement; tenth: HTMLElement; pct: HTMLElement; stocks: HTMLElement[] }
+interface CardEls { fill: HTMLElement | null; mlabel: HTMLElement | null; meter: HTMLElement | null; el: HTMLElement; whole: HTMLElement; tenth: HTMLElement; pct: HTMLElement; stocks: HTMLElement[] }
 
 function buildCard(c: HudCard, charColor: string): CardEls {
   const el = document.createElement('div')
@@ -83,9 +115,10 @@ function buildCard(c: HudCard, charColor: string): CardEls {
     `<div class="hud-tag"><svg class="hud-emblem" viewBox="0 0 24 24" aria-hidden="true">${EMBLEMS[c.emblem]}</svg>` +
     `<span class="hud-name">P${c.id + 1} ${c.name}</span></div>` +
     `<div class="hud-pct"><span class="hud-whole"></span><span class="hud-tenth"></span><span class="hud-sign">%</span></div>` +
-    `<div class="hud-stocks">${'<i></i>'.repeat(stockCount)}</div>`
+    `<div class="hud-stocks">${'<i></i>'.repeat(stockCount)}</div>` +
+    (c.meter ? `<div class="hud-meter ${c.meter.kind}"><span class="hud-meter-label"></span><span class="hud-meter-bar"><i></i></span></div>` : '')
   const q = (sel: string) => el.querySelector(sel) as HTMLElement
-  return { el, whole: q('.hud-whole'), tenth: q('.hud-tenth'), pct: q('.hud-pct'), stocks: [...el.querySelectorAll('.hud-stocks i')] as HTMLElement[] }
+  return { meter: el.querySelector('.hud-meter'), fill: el.querySelector('.hud-meter-bar i'), mlabel: el.querySelector('.hud-meter-label'), el, whole: q('.hud-whole'), tenth: q('.hud-tenth'), pct: q('.hud-pct'), stocks: [...el.querySelectorAll('.hud-stocks i')] as HTMLElement[] }
 }
 
 function setText(el: HTMLElement, text: string): void {
@@ -121,6 +154,11 @@ export function mountHud(root: HTMLElement): { update(s: GameState): void } {
         setText(k.tenth, c.percentTenth)
         if (k.pct.style.getPropertyValue('--heat') !== c.heat) k.pct.style.setProperty('--heat', c.heat)
         k.el.classList.toggle('out', c.out)
+        if (c.meter && k.meter && k.fill && k.mlabel) {
+          k.fill.style.transform = `scaleX(${c.meter.fill.toFixed(3)})` // transform only: no layout per frame
+          setText(k.mlabel, c.meter.label)
+          if (k.meter.dataset.state !== c.meter.state) k.meter.dataset.state = c.meter.state
+        }
         k.stocks.forEach((st, j) => st.classList.toggle('lost', j >= (c.stocks ?? 0)))
       })
       lastHit.hidden = !s.training

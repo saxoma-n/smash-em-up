@@ -13,8 +13,33 @@ export function keyLabel(code: string): string {
   return code
 }
 
+type Keys = Record<'L' | 'R' | 'U' | 'D' | 'S' | 'SH', string>
+type Row = (what: string, how: string) => string
+const SPECIALS: Record<string, (row: Row, n: Record<string, string>, k: Keys) => string[]> = {
+  ekansh: (row, n, { L, R, U, D, S, SH }) => [
+    row(n.nspecial, `${S} to charge (the ball grows), ${S} again to fire, ${SH} to keep the charge`),
+    row(n.sspecial, `hold ${L} or ${R}, then ${S}: slow homing packet; press them together: fast payload`),
+    row(n.uspecial, `${U} + ${S}: thruster (once per airtime), steer with the stick; helpless until you land`),
+    row(n.dspecial, `${D} + ${S}: reflector pulse, held up while ${S} is held`),
+  ],
+  prem: (row, n, { L, R, U, D, S, SH }) => [
+    row('Token Budget', `smashes, flicked aerials and specials spend tokens; at 0 the Context Limit locks specials and smashes turn plastic`),
+    row(n.nspecial, `${S} to charge four stages (token, paragraph, context orb, full output), release to fire; ${SH} or jump keeps the charge`),
+    row(n.sspecial, `hold ${L} or ${R}, then ${S}: error icon that bursts into a tall pillar`),
+    row(n.uspecial, `${U} + ${S}: two downward pulses lift you; helpless after`),
+    row(n.dspecial, `${D} + ${S}: grab an opponent in front and drain their health into yours`),
+  ],
+  marco: (row, n, { L, R, U, D, S }) => [
+    row('Carb Armor', `big moves absorb hits until the armor pool runs out; it regenerates when you are not hit`),
+    row(n.nspecial, `${S}: slow meatball; hold ${S} after firing for the pasta vacuum (stick up or back to aim the spit)`),
+    row(n.sspecial, `hold ${L} or ${R}, then ${S}: boomerang hat; catch it on the way back, or walk over it if you were hit`),
+    row(n.uspecial, `${U} + ${S}: rigatoni propeller climbs while spinning, steer with the stick`),
+    row(n.dspecial, `${D} + ${S}: belly counter for melee, reflects projectiles`),
+  ],
+}
+
 // Footer HTML for training mode, generated from the P1 layout and UI keys so it cannot drift.
-export function controlsHtml(): string {
+export function controlsHtml(charId = 'ekansh'): string {
   const k = KEY_LAYOUT
   const key = (code: string) => `<kbd>${keyLabel(code)}</kbd>`
   const [L, R, U, D, J, A, S, SH] = [k.left, k.right, k.up, k.down, k.jump, k.attack, k.special, k.shield].map(key)
@@ -46,12 +71,7 @@ export function controlsHtml(): string {
     row(`${n.fair} / ${n.bair}`, `${CL} or ${CR}, toward / away from where you face`),
     row(`${n.uair} / ${n.dair}`, `${CU} / ${CD}`),
   ]
-  const specials = [
-    row(n.nspecial, `${S} to charge (the ball grows), ${S} again to fire, ${SH} to keep the charge`),
-    row(n.sspecial, `hold ${L} or ${R}, then ${S}: slow homing packet; press them together: fast payload`),
-    row(n.uspecial, `${U} + ${S}: thruster (once per airtime), steer with the stick; helpless until you land`),
-    row(n.dspecial, `${D} + ${S}: reflector pulse, held up while ${S} is held`),
-  ]
+  const specials = (SPECIALS[charId] ?? SPECIALS.ekansh)(row, n, { L, R, U, D, S, SH })
   const training = [
     row('Reset the dummy', key(UI_KEYS.reset)),
     row("Toggle the dummy's shield", key(UI_KEYS.dummyShield)),

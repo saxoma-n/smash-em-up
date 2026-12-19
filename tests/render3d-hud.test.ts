@@ -1,9 +1,13 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import { heatColor, hudModel, initControlsFold, mountHud } from '../src/render3d/hud'
+import { MOVE_NAMES, heatColor, hudModel, initControlsFold, mountHud } from '../src/render3d/hud'
+import { CHARACTERS } from '../src/characters'
 import { createGame } from '../src/sim/state'
 
 const game = (training = true) => createGame(['ekansh', 'marco'], 3, 1, { training })
+// Prem's data is rewritten in parallel (Task 4): give him the Token Budget stats the HUD reads if his data lacks them.
+CHARACTERS.prem.stats.tokens ??= { max: 100, cooldown: 660 }
+const premGame = () => createGame(['prem', 'marco'], 3, 1, { training: true })
 
 describe('hudModel', () => {
   it('hudModel splits 123 tenths into "12" and ".3"', () => {
@@ -73,6 +77,49 @@ describe('mountHud', () => {
     const banner = root.querySelector('.hud-banner') as HTMLElement
     expect(banner.hidden).toBe(false)
     expect(banner.textContent).toContain('Player 1 wins!')
+  })
+})
+
+describe('meters', () => {
+  it('Ekansh has none; Prem shows tokens, Marco shows armor', () => {
+    const s = premGame()
+    expect(hudModel(game())[0].meter).toBeNull()
+    expect(hudModel(s)[0].meter).toMatchObject({ kind: 'tokens', fill: 1, state: 'ok', label: 'Tokens 100' })
+    expect(hudModel(s)[1].meter).toMatchObject({ kind: 'armor', fill: 1, state: 'ok' })
+  })
+
+  it('Prem in cooldown shows Context Limit with refill progress; Marco at 0 armor is broken', () => {
+    const s = premGame()
+    s.players[0].tokens = 0
+    s.players[0].tokenCooldown = 495 // 660 frames total
+    s.players[1].armorHp = 0
+    const [a, b] = hudModel(s).map(c => c.meter!)
+    expect(a).toMatchObject({ state: 'cooldown', label: 'Context Limit' })
+    expect(a.fill).toBeCloseTo(0.25)
+    expect(b).toMatchObject({ state: 'broken', fill: 0 })
+  })
+
+  it('updates the bar by transform and text only, never rebuilding the card', () => {
+    const root = document.createElement('div')
+    const hud = mountHud(root)
+    const s = premGame()
+    hud.update(s)
+    const card = root.querySelector('.hud-card')!
+    const bar = card.querySelector('.hud-meter-bar i') as HTMLElement
+    expect(bar.style.transform).toBe('scaleX(1)')
+    s.players[0].tokens = 40
+    hud.update(s)
+    expect(bar.style.transform).toBe('scaleX(0.4)')
+    expect(card.querySelector('.hud-meter-label')!.textContent).toBe('Tokens 40')
+    s.players[0].tokenCooldown = 330
+    hud.update(s)
+    expect((card.querySelector('.hud-meter') as HTMLElement).dataset.state).toBe('cooldown')
+    expect(root.querySelector('.hud-card')).toBe(card)
+    expect(root.querySelectorAll('.hud-meter').length).toBe(2)
+  })
+
+  it('names the new Prem and Marco moves', () => {
+    for (const id of ['jabRapid', 'fsmashPlastic', 'nairE', 'nspecialOrb', 'dspecialDrain', 'nspecialSpit', 'sspecialCatch', 'dspecialCounter']) expect(MOVE_NAMES[id], id).toBeTruthy()
   })
 })
 
