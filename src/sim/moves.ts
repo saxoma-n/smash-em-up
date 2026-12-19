@@ -60,7 +60,28 @@ export function selectMove(p: PlayerState, input: FrameInput, prev: FrameInput, 
   const oosOnly = p.status === 'shield' || p.status === 'jumpsquat'
   if (!(ACTIONABLE.includes(p.status) || oosOnly) || p.hitstun > 0 || p.shieldstun > 0) return null
   const id = pickMove(p, input, prev, def)
-  return oosOnly && id !== 'usmash' && id !== 'uspecial' ? null : id
+  if (id === null || (oosOnly && id !== 'usmash' && id !== 'uspecial')) return null
+  if (def.moves[id]?.needsHat && p.hatOff !== 0) return null
+  return energyMove(p, id, def)
+}
+
+// Token cooldown substitution (MoveDef.energy): in cooldown an energy move becomes its fallback, or
+// nothing (null) without one. startMove spends the cost.
+export function energyMove(p: PlayerState, id: string, def: CharacterDef): string | null {
+  const e = def.moves[id]?.energy
+  return e && p.tokenCooldown > 0 ? (e.fallback ?? null) : id
+}
+
+// The fire move of a stored-charge special for `charge` frames: the last stage reached, or fireMove.
+export function fireMoveFor(cs: NonNullable<MoveDef['chargeSpecial']>, charge: number): string {
+  let id = cs.fireMove
+  for (const st of cs.stages ?? []) if (charge >= st.from) id = st.fireMove
+  return id
+}
+
+// Energized aerial (id + 'E'), if the character has it and is not in token cooldown.
+function energized(id: string, p: PlayerState, def: CharacterDef): string {
+  return def.moves[id + 'E'] && p.tokenCooldown === 0 ? id + 'E' : id
 }
 
 function pickMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef): string | null {
@@ -72,8 +93,13 @@ function pickMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: Char
   const horizontal = !vertical && ax >= STICK_DEADZONE
   if (pressed(input, prev, BTN.ATTACK)) {
     let id: string
-    if (!p.grounded) id = vertical ? (sy < 0 ? 'uair' : 'dair') : horizontal ? (Math.sign(sx) === p.facing ? 'fair' : 'bair') : 'nair'
-    else if (vertical) id = (flicked(sy, stickY(prev)) ? (sy < 0 ? 'usmash' : 'dsmash') : (sy < 0 ? 'utilt' : 'dtilt'))
+    if (!p.grounded) {
+      id = vertical ? (sy < 0 ? 'uair' : 'dair') : horizontal ? (Math.sign(sx) === p.facing ? 'fair' : 'bair') : 'nair'
+      // A flick on the ATTACK frame, or ATTACK + SPECIAL together, is a smash input: energized aerial.
+      const smash = flicked(sx, stickX(prev)) || flicked(sy, stickY(prev)) || pressed(input, prev, BTN.SPECIAL)
+      const r = resolve(id, def)
+      return r !== null && smash ? energized(r, p, def) : r
+    } else if (vertical) id = (flicked(sy, stickY(prev)) ? (sy < 0 ? 'usmash' : 'dsmash') : (sy < 0 ? 'utilt' : 'dtilt'))
     else if (horizontal) {
       if (flicked(sx, stickX(prev))) id = 'fsmash'
       else if (p.status === 'run' && Math.abs(p.vx) >= def.stats.runSpeed && Math.sign(sx) === p.facing) id = 'dashattack'
@@ -87,17 +113,17 @@ function pickMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: Char
     const cy = cAxis(input, BTN.C_UP, BTN.C_DOWN)
     if (cx !== 0 || cy !== 0) {
       const up = cy < 0, vert = cy !== 0
-      const id = p.grounded
+      const id = resolve(p.grounded
         ? (vert ? (up ? 'usmash' : 'dsmash') : 'fsmash')
-        : (vert ? (up ? 'uair' : 'dair') : cx === p.facing ? 'fair' : 'bair')
-      return resolve(id, def)
+        : (vert ? (up ? 'uair' : 'dair') : cx === p.facing ? 'fair' : 'bair'), def)
+      return id !== null && !p.grounded ? energized(id, p, def) : id
     }
   }
   if (pressed(input, prev, BTN.SPECIAL)) {
     const side = flicked(sx, stickX(prev)) ? 'sspecialSmash' : 'sspecial'
     const id = resolve(vertical ? (sy < 0 ? 'uspecial' : 'dspecial') : horizontal ? side : 'nspecial', def)
     const cs = id === 'nspecial' ? def.moves.nspecial.chargeSpecial : undefined
-    if (cs && (p.storedCharge >= cs.max || !p.grounded)) return cs.fireMove // full, or in the air: fire
+    if (cs && (p.storedCharge >= cs.max || !p.grounded)) return fireMoveFor(cs, p.storedCharge) // full, or in the air: fire
     return id === 'uspecial' && p.upSpecialUsed === 1 ? null : id // once per airtime
   }
   return null
@@ -111,20 +137,30 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput, def
   p.moveId = moveId
   p.hitIds = []
   p.charge = 0
-  p.armorDmg = 0
   if (moveId === 'uspecial') p.upSpecialUsed = 1
+  // Token Budget: spend the cost (nothing in cooldown, where only fallbacks start); emptying it
+  // starts the cooldown (items.ts drops the tablet on that frame, tickResources refills at the end).
+  const energy = def?.moves[moveId]?.energy
+  const tk = def?.stats.tokens
+  if (energy && tk && p.tokenCooldown === 0) {
+    p.tokens = Math.max(0, p.tokens - energy.cost)
+    if (p.tokens === 0) p.tokenCooldown = tk.cooldown
+  }
   const stall = def?.moves[moveId]?.airStall
   if (stall && !p.grounded && p.airStallUsed === 0) { p.airStallUsed = 1; p.stallLeft = stall.frames }
   const cx = cAxis(input, BTN.C_LEFT, BTN.C_RIGHT)
-  const sx = cx !== 0 && p.grounded && (moveId === 'fsmash' || moveId === 'smash') ? cx * STICK_MAX : stickX(input)
-  const turns = moveId === 'sspecial' || moveId === 'sspecialSmash' || (p.grounded && (moveId === 'ftilt' || moveId === 'ftiltHi' || moveId === 'ftiltLo' || moveId === 'smash' || moveId === 'fsmash'))
+  const base = moveId.endsWith('Plastic') ? moveId.slice(0, -7) : moveId // plastic variants turn like their energized move
+  const sx = cx !== 0 && p.grounded && (base === 'fsmash' || base === 'smash') ? cx * STICK_MAX : stickX(input)
+  const turns = base === 'sspecial' || base === 'sspecialSmash' || (p.grounded && (base === 'ftilt' || base === 'ftiltHi' || base === 'ftiltLo' || base === 'smash' || base === 'fsmash'))
   if (turns && Math.abs(sx) >= STICK_DEADZONE) p.facing = sx > 0 ? 1 : -1
 }
 
 function chargeTick(p: PlayerState, def: CharacterDef, cs: NonNullable<MoveDef['chargeSpecial']>, input: FrameInput, prev: FrameInput): void {
   p.storedCharge = Math.min(p.storedCharge + 1, cs.max)
-  if (pressed(input, prev, BTN.SPECIAL)) startMove(p, cs.fireMove, input, def)
+  const fire = pressed(input, prev, BTN.SPECIAL) ? energyMove(p, fireMoveFor(cs, p.storedCharge), def) : null
+  if (fire !== null) startMove(p, fire, input, def)
   else if (pressed(input, prev, BTN.SHIELD)) endMove(p, 'landing', cs.cancelFrames)
+  else if (cs.storeOnJump && pressed(input, prev, BTN.JUMP)) endMove(p, p.grounded ? 'jumpsquat' : 'fall', 0) // applyJumpsquat jumps
   else if (p.storedCharge >= cs.max) endMove(p, p.grounded ? 'idle' : 'fall', 0)
 }
 
@@ -137,12 +173,15 @@ function endMove(p: PlayerState, status: Status, lag: number): void {
 }
 
 // Jab chains: ATTACK newly pressed while the running move's statusFrame is inside its chain window
-// cancels into chain.next (step starts it). Null otherwise.
+// cancels into chain.next, and ATTACK still held on the window's last frame into chain.heldNext (step
+// starts it). Null otherwise (or when token cooldown locks the move).
 export function chainMove(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef): string | null {
   if (p.status !== 'attack' || p.moveId === null) return null
   const c = def.moves[p.moveId]?.chain
-  if (!c || !pressed(input, prev, BTN.ATTACK) || p.statusFrame < c.from || p.statusFrame > c.to) return null
-  return c.next
+  if (!c || p.statusFrame < c.from || p.statusFrame > c.to) return null
+  if (pressed(input, prev, BTN.ATTACK)) return energyMove(p, c.next, def)
+  if (c.heldNext && p.statusFrame === c.to && (input.buttons & BTN.ATTACK) !== 0) return energyMove(p, c.heldNext, def)
+  return null
 }
 
 function moveLength(def: CharacterDef, moveId: string): number {
@@ -163,6 +202,12 @@ export function advanceMove(p: PlayerState, def: CharacterDef, input: FrameInput
     if (p.statusFrame < cs.enter) p.statusFrame++
     if (p.statusFrame === cs.enter) chargeTick(p, def, cs, input, prev)
     return
+  }
+  // Hold loop: released inside from..to starts the release move; held at `to` goes back to `from`.
+  const lp = def.moves[p.moveId]?.loop
+  if (lp && p.statusFrame >= lp.from && p.statusFrame <= lp.to) {
+    if ((input.buttons & lp.button) === 0) { startMove(p, lp.release, input, def); return }
+    if (p.statusFrame === lp.to) { p.statusFrame = lp.from; p.hitIds = []; return }
   }
   const hold = def.moves[p.moveId]?.hold
   if (hold && p.statusFrame === hold.frame && (input.buttons & hold.button) !== 0) return
