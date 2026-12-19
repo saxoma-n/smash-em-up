@@ -5,7 +5,7 @@ import type { CharacterDef } from './types'
 const f = toFixed
 
 // Marco Smith, "Pasta Powerhouse" (docs/fighterdesigns.md): a heavy, slow, big archetype. Heavier and
-// bigger than the old bruiser test fixture (tests/fixtures/tester.ts), short jumps, fast fall, and Carb Armor (MoveDef.armor) on the big moves.
+// bigger than the old bruiser test fixture (tests/fixtures/tester.ts), short jumps, fast fall, and Carb Armor (MoveDef.armor windows on the stats.armor pool) on the big moves.
 // 44x56 px, so the centre is 22 px from either side and 28 px above the feet. All numbers are first
 // estimates, tunable by feel; none are copied from any real character.
 // Where the sim cannot do what the design says, the move approximates it (noted on the move).
@@ -31,6 +31,7 @@ export const MARCO: CharacterDef = {
     dodgeFrames: 30,
     dodgeInvuln: 14,
     ledgeRange: 6144,
+    armor: { max: 360, regenDelay: 90, regenRate: 1, breakStun: 120 }, // Carb Armor pool: 36.0%, regenerates when not hit
   },
   moves: {
     // Open-palm slap: slow for a jab, small and weak.

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { toPx } from '../sim/fixed'
 import { activeHitboxes } from '../sim/moves'
-import { projectileStats } from '../sim/projectiles'
+import { projectileDefOf, projectileStats } from '../sim/projectiles'
 import type { GameState } from '../sim/types'
 import { toWorld } from './coords'
 import { charDefOf } from './defs'
@@ -43,7 +43,7 @@ export function createDebug(r: { fx: THREE.Group }): View3D & { enabled: boolean
           if (rf && rf.from <= p.statusFrame && p.statusFrame <= rf.to) box('reflect', p.x + p.facing * rf.x, cy + rf.y, rf.w, rf.h)
         }
         for (const pr of s.projectiles) {
-          const st = projectileStats(charDefOf(pr.charId).projectiles![pr.kind], pr)
+          const st = projectileStats(projectileDefOf(charDefOf(pr.charId), pr.kind), pr)
           box('projectile', pr.x, pr.y, st.w, st.h)
         }
       }

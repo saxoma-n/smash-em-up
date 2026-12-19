@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { CHARACTERS, validateCharacters } from '../src/characters'
 import { MOVE_IDS } from '../src/characters/types'
-import { ARMOR_BREAK, ARMOR_BREAK_STUN, resolveHits } from '../src/sim/combat'
+import { resolveHits } from '../src/sim/combat'
 import { toFixed } from '../src/sim/fixed'
 import { advanceMove, startMove } from '../src/sim/moves'
 import { createGame } from '../src/sim/state'
@@ -59,6 +59,7 @@ test('a hit inside the armor window adds damage but gives no knockback or hitstu
     resolveHits(g, CHARACTERS)
     const t = g.players[1]
     expect(t.percent, `frame ${frame}`).toBe(B.moves.jab.hitboxes[0].damage)
+    expect(t.armorHp, `frame ${frame}`).toBe(M.stats.armor!.max - B.moves.jab.hitboxes[0].damage)
     expect(t.hitstun, `frame ${frame}`).toBe(0)
     expect(t.vx).toBe(0); expect(t.vy).toBe(0)
     expect(t.status).toBe('attack'); expect(t.moveId).toBe('dspecial'); expect(t.statusFrame).toBe(frame)
@@ -79,21 +80,22 @@ test('a hit outside the armor window launches normally', () => {
   }
 })
 
-test('armor breaks once one move use has absorbed ARMOR_BREAK damage: normal launch plus extra hitstun', () => {
+test('armor draws on the pool: the hit that empties it launches with breakStun extra hitstun', () => {
   const smash = B.moves.smash.hitboxes[0]
+  const pool = M.stats.armor!
   const g = armorDuel(10)
   const [a, t] = g.players
   startMove(a, 'smash', NEUTRAL)
   for (let i = 0; i < B.moves.smash.startup; i++) advanceMove(a, B)
-  expect(smash.damage).toBeLessThan(ARMOR_BREAK)
-  expect(2 * smash.damage).toBeGreaterThanOrEqual(ARMOR_BREAK)
+  expect(2 * smash.damage).toBe(pool.max) // two smashes empty the pool exactly
   resolveHits(g, CHARACTERS) // first hit absorbed
-  expect(t.status).toBe('attack'); expect(t.armorDmg).toBe(smash.damage)
+  expect(t.status).toBe('attack'); expect(t.armorHp).toBe(pool.max - smash.damage)
   a.hitIds = [] // the attacker hits again
-  resolveHits(g, CHARACTERS) // total damage reaches ARMOR_BREAK: breaks
+  resolveHits(g, CHARACTERS) // the pool reaches 0: breaks
   expect(t.status).toBe('hitstun'); expect(t.moveId).toBeNull()
+  expect(t.armorHp).toBe(0)
   expect(t.percent).toBe(2 * smash.damage)
-  expect(t.hitstun).toBeGreaterThanOrEqual(smash.hitstun + ARMOR_BREAK_STUN)
+  expect(t.hitstun).toBeGreaterThanOrEqual(smash.hitstun + pool.breakStun)
 })
 
 // Marco on the main platform, idle, facing right; a bruiser stands 40 px to each side.

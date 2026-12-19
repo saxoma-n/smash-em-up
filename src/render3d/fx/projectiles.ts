@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { toPx } from '../../sim/fixed'
-import { projectileStats } from '../../sim/projectiles'
+import { projectileDefOf, projectileStats } from '../../sim/projectiles'
 import type { GameState } from '../../sim/types'
 import { toWorld } from '../coords'
 import { charDefOf } from '../defs'
@@ -50,7 +50,7 @@ export function createProjectiles(r: { fx: THREE.Group }, ledger: FxLedger): Vie
       const dt = lastT < 0 ? 1 : Math.min(4, (t - lastT) * 60)
       lastT = t
       s.projectiles.forEach((pr, i) => {
-        const def = charDefOf(pr.charId), pd = def.projectiles![pr.kind]
+        const def = charDefOf(pr.charId), pd = projectileDefOf(def, pr.kind)
         const st = projectileStats(pd, pr)
         const w = toWorld(pr.x, pr.y), sw = toPx(st.w), sh = toPx(st.h)
         const sl = slot(i)

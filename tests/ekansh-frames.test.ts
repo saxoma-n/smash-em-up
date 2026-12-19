@@ -283,7 +283,7 @@ test('homing packet: fires on doc frame 27, 46-frame move, 7.5%, lives 95 frames
   expect(pd.vx).toBeLessThan(E.stats.runSpeed)
   // Follows height: a target 100 px up draws the packet upward.
   let s = idle(); const t = s.players[1]
-  s.projectiles.push({ owner: 0, charId: 'ekansh', kind: E.moves.sspecial.spawn!.kind, x: f(20), y: f(-34), vx: pd.vx, vy: 0, facing: 1, life: 95, dmgScale: 256, reflected: 0, power: 0, age: 0 })
+  s.projectiles.push({ owner: 0, charId: 'ekansh', kind: E.moves.sspecial.spawn!.kind, x: f(20), y: f(-34), vx: pd.vx, vy: 0, facing: 1, life: 95, dmgScale: 256, reflected: 0, power: 0, age: 0, hits: [] })
   for (let i = 0; i < 30; i++) {
     t.x = f(200); t.y = f(-100); t.vy = 0; t.grounded = false; t.onPlatform = -1; t.status = 'fall'
     s = step(s, [NEUTRAL, NEUTRAL], [NEUTRAL, NEUTRAL], MAIN_STAGE)
