@@ -18,14 +18,14 @@ export const EKANSH_DOC: Record<string, DocMove> = {
   ] },
   dtilt: { total: 40, adv: -19, hits: [{ from: 8, to: 10, damage: 140 }] },
   dashattack: { total: 45, adv: -20, hits: [{ from: 10, to: 11, damage: 110 }, { from: 12, to: 14, damage: 110 }] },
-  // Forward Smash, Firewall Stream: six 1.8% ticks every 4 frames, then a 7.5% surge (18.3% total)
+  // Forward Smash, Firewall Stream: six 1.8% ticks every 4 frames, then a 12.0% surge (22.8% total)
   fsmash: { total: 77, adv: -31, hits: [
     { from: 17, to: 17, damage: 18 }, { from: 21, to: 21, damage: 18 }, { from: 25, to: 25, damage: 18 },
     { from: 29, to: 29, damage: 18 }, { from: 33, to: 33, damage: 18 }, { from: 37, to: 37, damage: 18 },
-    { from: 40, to: 40, damage: 75 },
+    { from: 40, to: 40, damage: 120 },
   ] },
-  // Up Smash, Data Column: five bursts 4 frames apart (17.5% total)
-  usmash: { total: 55, adv: -22, hits: [
+  // Up Smash, Data Column: five bursts 4 frames apart (17.5% total), ends on frame 47
+  usmash: { total: 47, adv: -22, hits: [
     { from: 11, to: 12, damage: 30 }, { from: 15, to: 16, damage: 25 }, { from: 19, to: 20, damage: 25 },
     { from: 23, to: 24, damage: 25 }, { from: 27, to: 28, damage: 70 },
   ] },

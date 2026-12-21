@@ -84,7 +84,7 @@ export const EKANSH: CharacterDef = {
         dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 29, 29, 3, { pull: true, shieldstun: advStun(-31, 77, 29) }),
         dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 33, 33, 4, { pull: true, shieldstun: advStun(-31, 77, 33) }),
         dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 37, 37, 5, { pull: true, shieldstun: advStun(-31, 77, 37) }),
-        dhb(78, -14, 128, 20, 7.5, 6, 8.5, 30, 22, 40, 40, 6, { shieldstun: advStun(-31, 77, 40) }),
+        dhb(78, -14, 128, 20, 12.0, 8, 8.5, 30, 22, 40, 40, 6, { shieldstun: advStun(-31, 77, 40) }),
       ],
     },
     // Up Smash, Data Column: five bursts on an even arc over his head (radius 48 px around a point 20 px
@@ -92,12 +92,12 @@ export const EKANSH: CharacterDef = {
     // third reaches the platform above), down behind him. The ticks pull the target along the arc; the
     // last burst pops it straight up from the back end of the arc.
     usmash: {
-      ...docMove(55, 11, 28), chargeFrame: 6, hitboxes: [
-        dhb(46, -32, 48, 48, 3.0, 0, 0, 0, 14, 11, 12, 0, { pull: true, shieldstun: advStun(-22, 55, 11) }),
-        dhb(30, -58, 44, 44, 2.5, 0, 0, 0, 14, 15, 16, 1, { pull: true, shieldstun: advStun(-22, 55, 15) }),
-        dhb(0, -68, 44, 44, 2.5, 0, 0, 0, 14, 19, 20, 2, { pull: true, shieldstun: advStun(-22, 55, 19) }),
-        dhb(-30, -58, 44, 44, 2.5, 0, 0, 0, 14, 23, 24, 3, { pull: true, shieldstun: advStun(-22, 55, 23) }),
-        dhb(-46, -32, 48, 48, 7.0, 6, 8, 90, 22, 27, 28, 4, { shieldstun: advStun(-22, 55, 27) }),
+      ...docMove(47, 11, 28), chargeFrame: 6, hitboxes: [
+        dhb(46, -32, 48, 48, 3.0, 0, 0, 0, 14, 11, 12, 0, { pull: true, shieldstun: advStun(-22, 47, 11), hitlag: 7 }),
+        dhb(30, -58, 44, 44, 2.5, 0, 0, 0, 14, 15, 16, 1, { pull: true, shieldstun: advStun(-22, 47, 15), hitlag: 7 }),
+        dhb(0, -68, 44, 44, 2.5, 0, 0, 0, 14, 19, 20, 2, { pull: true, shieldstun: advStun(-22, 47, 19), hitlag: 7 }),
+        dhb(-30, -58, 44, 44, 2.5, 0, 0, 0, 14, 23, 24, 3, { pull: true, shieldstun: advStun(-22, 47, 23), hitlag: 7 }),
+        dhb(-46, -32, 48, 48, 7.0, 9, 8, 90, 22, 27, 28, 4, { shieldstun: advStun(-22, 47, 27) }),
       ],
     },
     // Down Smash, Dual-Boot Surge: a low burst in front, then a stronger blast behind (no link).

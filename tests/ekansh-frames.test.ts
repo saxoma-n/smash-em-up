@@ -9,6 +9,7 @@ import { step } from '../src/sim/step'
 import { BTN, NEUTRAL, type FrameInput, type GameState } from '../src/sim/types'
 import { EKANSH_DOC } from './fixtures/ekansh-doc'
 import { measureOosFrame, measureShieldAdvantage } from './helpers/advantage'
+import { onGround, runFrames } from './helpers/duel'
 
 const E = CHARACTERS.ekansh
 const f = toFixed
@@ -102,9 +103,26 @@ const total = (id: string) => E.moves[id].hitboxes.reduce((n, h) => n + h.damage
 const boxTop = (h: { y: number; h: number }) => px(h.y - h.h / 2)
 const aboveFeet = (yRel: number) => px(E.stats.height) / 2 - yRel // px above the feet of a point yRel from the centre
 
-test('smash totals: fsmash 18.3%, usmash 17.5%', () => {
-  expect(total('fsmash')).toBe(183)
+test('smash totals: fsmash 22.8%, usmash 17.5%', () => {
+  expect(total('fsmash')).toBe(228)
   expect(total('usmash')).toBe(175)
+})
+
+test('usmash ticks freeze 7 frames each; the finisher uses the formula', () => {
+  const hs = [...E.moves.usmash.hitboxes].sort((a, b) => a.activeFrom - b.activeFrom)
+  expect(hs.slice(0, 4).map(h => h.hitlag)).toEqual([7, 7, 7, 7])
+  expect(hs[4].hitlag).toBeUndefined()
+})
+
+test('a clean usmash at 0% leaves Ekansh actionable before the target', () => {
+  const g = onGround(CHARACTERS, ['ekansh', 'marco'], [0, 30])
+  const ss = runFrames(g, CHARACTERS, 120, (i, k) => (i === 0 && k === 0 ? { buttons: BTN.C_UP, sx: 0, sy: 0 } : NEUTRAL))
+  const fin = ss.findIndex(s => s.events.some(e => e.kind === 'hit' && e.damage === 70))
+  expect(fin).toBeGreaterThan(0)
+  const ekansh = ss.findIndex((s, i) => i > fin && s.players[0].status !== 'attack')
+  const marco = ss.findIndex((s, i) => i > fin && s.players[1].status !== 'hitstun')
+  expect(ekansh).toBeGreaterThan(0)
+  expect(ekansh).toBeLessThanOrEqual(marco)
 })
 
 test('fsmash: the six ticks pull and the finisher launches', () => {

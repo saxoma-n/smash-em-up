@@ -91,8 +91,8 @@ Projects a sustained, multi-hit firewall beam straight out of his monitor that t
 - Has -31 shield advantage.
 - Deals 7 total hits.
 - The six 1.8% multi-hits occur every 4 frames from frames 17–38, landing on frames 17, 21, 25, 29, 33, and 37.
-- The final surge deals 7.5% damage on frame 40.
-- Deals 18.3% damage total.
+- The final surge deals 12.0% damage on frame 40.
+- Deals 22.8% damage total.
 - Reaches roughly 3.5 to 4 character lengths straight ahead.
 - Inner vacuum hitboxes pull foes forward into the finisher so they cannot fall out.
 - Very short or crouching characters can low-profile the chest-high beam.
@@ -103,9 +103,11 @@ Aims his screen upward and sweeps a five-burst arc of glitching code from front 
 
 #### Frame Data & Coverage
 
-- Starts on frame 11 and ends on frame 55.
+- Starts on frame 11 and ends on frame 47.
 - Has -22 shield advantage.
 - Hits 5 times, spaced exactly 4 frames apart.
+- Each of the four ticks freezes both fighters for 7 frames, so every burst lands with a visible stop.
+- The finisher pops the target well clear overhead even at 0%, leaving Ekansh free to act first on hit.
 - Hit 1: frames 11–12, 3.0% damage.
 - Hit 2: frames 15–16, 2.5% damage.
 - Hit 3: frames 19–20, 2.5% damage.
