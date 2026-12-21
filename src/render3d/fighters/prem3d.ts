@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { PlayerState } from '../../sim/types'
+import { PREM_SCALE } from '../../characters/prem'
 import { withRim } from '../rim'
 import { brushedMetal, scuffedLeather, wovenFabric } from '../textures'
 import type { View3D } from '../view'
@@ -44,7 +45,10 @@ export function buildPremModel(): PremModel {
   const { root, joints, joint, mesh, group, faces: faceSet } = rigBuilder('prem')
 
   // Torso: narrow hips, a slim chest in an open coat over a light shirt, coat tails to the knees.
-  const pelvis = joint('pelvis', root, 0, 22, 0)
+  // Everything hangs off a body scaled to his tall build (PREM_SCALE, as his sim geometry).
+  const body = group('body', root)
+  body.scale.setScalar(PREM_SCALE)
+  const pelvis = joint('pelvis', body, 0, 22, 0)
   mesh(pelvis, rbox(8, 6, 9.5, 2.2), m.trousers, 0, -0.5, 0)
   // Coat skirt to the knees, open at the front: the long lean line of the silhouette.
   const skirt = mesh(pelvis, new THREE.CylinderGeometry(5.4, 7, 11, 16, 1, true, Math.PI * 0.2, Math.PI * 1.6), m.coat, -0.4, -5, 0)
@@ -112,7 +116,7 @@ export function buildPremModel(): PremModel {
 
   // The prompt tablet: a translucent pane with lines of glowing prompt text and a cursor, floating at
   // chest height beside him (animated in the view).
-  const tablet = group('promptTablet', root, -12, 46, 6)
+  const tablet = group('promptTablet', body, -12, 46, 6)
   mesh(tablet, rbox(13, 9.5, 0.6, 0.6), m.glass).castShadow = false
   for (const [i, w] of [9, 6.5, 8, 4].entries()) mesh(tablet, new THREE.BoxGeometry(w, 0.7, 0.2), m.text, -5.2 + w / 2 + 0.6, 2.8 - i * 1.8, 0.45).castShadow = false
   mesh(tablet, new THREE.BoxGeometry(0.5, 1.4, 0.2), m.text, -0.2, 2.8 - 3 * 1.8, 0.45).name = 'tabletCursor'

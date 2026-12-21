@@ -1,7 +1,7 @@
-import { toFixed } from '../sim/fixed'
+import { fmul, toFixed } from '../sim/fixed'
 import { BTN } from '../sim/types'
 import { advStun, dhb, docMove } from './build'
-import type { CharacterDef, MoveDef } from './types'
+import type { CharacterDef, MoveDef, Spawn } from './types'
 
 const f = toFixed
 const TOKEN = 0, PARAGRAPH = 1, ORB = 2, TRAP = 3, BEAM = 4, ICON = 5, PILLAR = 6, PULSE1 = 7, PULSE2 = 8 // projectiles[] indices
@@ -20,8 +20,9 @@ const fire = (total: number, kind: number, cost: number): MoveDef =>
 // 10, side/up/down special 20, neutral special by stage 10/15/25/40. The budget refills to full every 660
 // frames on a rolling timer, spent or not (owner, 2026-12-21); at 0 tokens he is in cooldown (plastic
 // smashes and aerials, specials locked) until that next refresh.
-// 30x48 px: centre 15 px from either side, 24 px above the feet. One character length = 36 px.
-export const PREM: CharacterDef = {
+// Designed at 30x48 px (centre 15 px from either side, 24 px above the feet; one character length = 36 px)
+// and built x1.328 tall (see tall() below): 30x63.75 px, one character length = 47.8 px.
+const DESIGN: CharacterDef = {
   id: 'prem',
   name: 'Prem',
   color: '#c96a3f',
@@ -216,3 +217,20 @@ export const PREM: CharacterDef = {
     { move: 'uspecial', w: f(30), h: f(30), vx: 0, vy: f(12), gravity: 0, life: 10, damage: 50, baseKb: f(4), kbGrowth: f(5), angle: 25, hitstun: 14, color: '#3dff7a' },
   ],
 }
+
+// Prem is tall (owner, 2026-12-21: a head taller than Marco): he and his whole move geometry (hitboxes,
+// lock box, shot origins) are his 48 px design scaled by PREM_SCALE, so reach in character lengths is
+// unchanged. Width stays at 30 px: tall, not broad. The 3D model scales by the same factor (prem3d.ts).
+const TALL = 340 // x1.328, fixed-point: his skull clears Marco's by a whole head
+export const PREM_SCALE = TALL / 256
+function tall(c: CharacterDef): CharacterDef {
+  const k = (v: number) => fmul(v, TALL)
+  const box = <T extends { x: number; y: number; w: number; h: number }>(b: T): T => ({ ...b, x: k(b.x), y: k(b.y), w: k(b.w), h: k(b.h) })
+  const at = (sp: Spawn): Spawn => ({ ...sp, x: k(sp.x), y: k(sp.y) })
+  const moves = Object.fromEntries(Object.entries(c.moves).map(([id, m]) => [id, {
+    ...m, hitboxes: m.hitboxes.map(box),
+    ...(m.lock && { lock: box(m.lock) }), ...(m.spawn && { spawn: at(m.spawn) }), ...(m.spawns && { spawns: m.spawns.map(at) }),
+  }]))
+  return { ...c, stats: { ...c.stats, height: k(c.stats.height) }, moves }
+}
+export const PREM: CharacterDef = tall(DESIGN)

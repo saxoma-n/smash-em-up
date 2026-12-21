@@ -204,7 +204,12 @@ test('Prem and Marco models have every Joint, four faces, and read as distinct s
   expect(torso(marco).x).toBeGreaterThan(torso(prem).x * 2) // Marco is round, Prem lean
   expect(torso(marco).z).toBeGreaterThan(torso(prem).z * 2)
   const ps = size(prem.root), ms = size(marco.root)
-  expect(ms.y).toBeGreaterThan(ps.y) // and the chef's hat towers
+  // Prem is the tall one: his skull clears Marco's by a whole head, and he stands over the chef's hat.
+  const skull = (m: { joints: Record<string, THREE.Object3D> }) =>
+    new THREE.Box3().setFromObject(m.joints.head.children.find(c => (c as THREE.Mesh).isMesh && (c as THREE.Mesh).geometry.type === 'SphereGeometry')!)
+  const sp = skull(prem), sm = skull(marco)
+  expect(sp.max.y - sm.max.y).toBeGreaterThanOrEqual(sp.max.y - sp.min.y)
+  expect(ps.y).toBeGreaterThan(ms.y)
 })
 
 test("stylus, tablet and hat visibility follow tokenCooldown and hatOff (optional fields, defaulting to energized / hat on)", () => {

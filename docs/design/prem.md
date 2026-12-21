@@ -1,5 +1,7 @@
 # Prem Doshi — Claude Warrior
 
+**Build:** tall and lean — a full head taller than Marco (his skull clears Marco's by a whole head), and narrow. His reach grows with him: every "character length" below is one of his own.
+
 ## Core Mechanic: Token Budget & Context Window
 
 Prem fights with an energized cursor stylus and a floating prompt interface governed by a single, unified **Token Budget** meter.

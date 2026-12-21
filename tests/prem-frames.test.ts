@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
+import { PREM_SCALE } from '../src/characters/prem'
 import type { CharacterDef } from '../src/characters/types'
 import { toFixed } from '../src/sim/fixed'
 import { energyMove, startMove } from '../src/sim/moves'
@@ -13,7 +14,7 @@ import { measureOosFrame, measureShieldAdvantage } from './helpers/advantage'
 const P = CHARACTERS.prem
 const f = toFixed
 const px = (v: number) => v / 256
-const CHAR = 36 // one character length
+const CHAR = 36 * PREM_SCALE // one character length (his 36 px design, scaled with him)
 
 describe('prem matches the doc table', () => {
   for (const [id, doc] of Object.entries(PREM_DOC)) {
@@ -60,9 +61,10 @@ const held = (from: number, to: number, inp: FrameInput) => Object.fromEntries(A
 const spawnAt = (ss: GameState[]) => ss.findIndex(s => s.projectiles.some(pr => pr.owner === 0)) + 1 // doc frame
 const dmgTo = (ss: GameState[], t = 1) => ss.flatMap(s => s.events.filter(e => e.kind === 'hit' && e.target === t && e.damage > 0).map(e => e.damage))
 
-test('stats: 30 x 48 hurtbox, a 100-token budget refreshed every 660 frames', () => {
+test('stats: a tall, lean 30 x 63.75 hurtbox (his 48 px design x1.328), a 100-token budget refreshed every 660 frames', () => {
   expect(P.stats.width).toBe(f(30))
-  expect(P.stats.height).toBe(f(48))
+  expect(P.stats.height).toBe(f(63.75))
+  expect(P.stats.height).toBeGreaterThan(CHARACTERS.marco.stats.height)
   expect(P.stats.tokens).toEqual({ max: 100, refresh: 660 })
 })
 
@@ -157,7 +159,7 @@ test('dsmash: the strike is in front; the energized surges reach both sides, low
   const [strike, ...surges] = [...P.moves.dsmash.hitboxes].sort((a, b) => a.activeFrom - b.activeFrom)
   expect(px(strike.x - strike.w / 2)).toBeGreaterThanOrEqual(0)
   expect(surges.map(h => Math.sign(h.x)).sort()).toEqual([-1, 1])
-  for (const h of surges) expect(px(h.y + h.h / 2)).toBe(24) // along the floor
+  for (const h of surges) expect(px(h.y + h.h / 2)).toBe(px(P.stats.height) / 2) // along the floor
   expect(P.moves.dsmashPlastic.hitboxes).toHaveLength(1)
 })
 
