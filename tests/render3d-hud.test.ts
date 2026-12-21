@@ -6,7 +6,7 @@ import { createGame } from '../src/sim/state'
 
 const game = (training = true) => createGame(['ekansh', 'marco'], 3, 1, { training })
 // Prem's data is rewritten in parallel (Task 4): give him the Token Budget stats the HUD reads if his data lacks them.
-CHARACTERS.prem.stats.tokens ??= { max: 100, cooldown: 660 }
+CHARACTERS.prem.stats.tokens ??= { max: 100, refresh: 660 }
 const premGame = () => createGame(['prem', 'marco'], 3, 1, { training: true })
 
 describe('hudModel', () => {

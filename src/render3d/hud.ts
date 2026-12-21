@@ -49,7 +49,7 @@ export interface HudMeter {
 export function meterOf(p: PlayerState): HudMeter | null {
   const st = charDefOf(p.charId).stats
   if (st.tokens) {
-    if (p.tokenCooldown > 0) return { kind: 'tokens', fill: 1 - p.tokenCooldown / st.tokens.cooldown, label: 'Context Limit', state: 'cooldown' }
+    if (p.tokenCooldown > 0) return { kind: 'tokens', fill: 1 - p.tokenCooldown / st.tokens.refresh, label: 'Context Limit', state: 'cooldown' }
     return { kind: 'tokens', fill: p.tokens / st.tokens.max, label: `Tokens ${p.tokens}`, state: 'ok' }
   }
   if (st.armor) {

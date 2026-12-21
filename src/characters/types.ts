@@ -19,8 +19,9 @@ export interface CharStats {
   dodgeFrames: number // frames a dodge lasts
   dodgeInvuln: number // invulnerable frames from the start of a dodge (<= dodgeFrames)
   ledgeRange: number // max distance (each axis) from the hanging position at which a ledge is grabbed
-  // Token Budget (MoveDef.energy): `max` tokens; emptying it starts a `cooldown`-frame lockout, then a full refill.
-  tokens?: { max: number; cooldown: number }
+  // Token Budget (MoveDef.energy): `max` tokens, refilled to max every `refresh` frames on a rolling timer
+  // that never stops; emptying it locks energy moves until that next refresh.
+  tokens?: { max: number; refresh: number }
   // Carb Armor pool (MoveDef.armor windows draw on it): `max` tenths; regenRate tenths a frame once
   // regenDelay frames passed without a hit; the hit that empties it launches with breakStun extra hitstun.
   armor?: { max: number; regenDelay: number; regenRate: number; breakStun: number }

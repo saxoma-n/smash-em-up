@@ -145,7 +145,7 @@ export function startMove(p: PlayerState, moveId: string, input: FrameInput, def
   const tk = def?.stats.tokens
   if (energy && tk && p.tokenCooldown === 0) {
     p.tokens = Math.max(0, p.tokens - energy.cost)
-    if (p.tokens === 0) p.tokenCooldown = tk.cooldown
+    if (p.tokens === 0) p.tokenCooldown = p.tokenRefresh // locked until the next rolling refresh
   }
   const stall = def?.moves[moveId]?.airStall
   if (stall && !p.grounded && p.airStallUsed === 0) { p.airStallUsed = 1; p.stallLeft = stall.frames }

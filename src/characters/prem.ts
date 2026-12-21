@@ -17,8 +17,9 @@ const fire = (total: number, kind: number, cost: number): MoveDef =>
 // numbers through docMove/dhb (build.ts); shield stun comes from the doc's shield advantage (advStun;
 // aerials: advantage + landing lag). Knockback numbers are not in the doc: first estimates.
 // Token Budget (owner decisions 2026-12-19): 100 tokens; energized smash 25, energized aerial 15, jab 3
-// 10, side/up/down special 20, neutral special by stage 10/15/25/40. At 0 tokens: 660 frames of cooldown
-// (plastic smashes and aerials, specials locked), then a full refill.
+// 10, side/up/down special 20, neutral special by stage 10/15/25/40. The budget refills to full every 660
+// frames on a rolling timer, spent or not (owner, 2026-12-21); at 0 tokens he is in cooldown (plastic
+// smashes and aerials, specials locked) until that next refresh.
 // 30x48 px: centre 15 px from either side, 24 px above the feet. One character length = 36 px.
 export const PREM: CharacterDef = {
   id: 'prem',
@@ -42,7 +43,7 @@ export const PREM: CharacterDef = {
     dodgeFrames: 26,
     dodgeInvuln: 15,
     ledgeRange: 6144,
-    tokens: { max: 100, cooldown: 660 },
+    tokens: { max: 100, refresh: 660 }, // the context window refreshes every 11 s, spent or not
   },
   moves: {
     // Jab, Prompt Chain: ATTACK on statusFrame 6..16 chains to the next jab; ATTACK held through 16 starts the stream.

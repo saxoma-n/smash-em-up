@@ -326,10 +326,13 @@ export function reflectProjectiles(state: GameState, defs: Record<string, Charac
 }
 
 // Resource timers (step calls this every frame for every player not dead, even while respawning or
-// frozen): the token cooldown (refilling the budget to max on the frame it reaches 0) and armor regen.
+// frozen): the token budget's rolling refresh (and the cooldown that ends with it) and armor regen.
 export function tickResources(p: PlayerState, def: CharacterDef): void {
   const tk = def.stats.tokens
-  if (tk && p.tokenCooldown > 0 && --p.tokenCooldown === 0) p.tokens = tk.max
+  if (tk) {
+    if (p.tokenCooldown > 0) p.tokenCooldown--
+    if (--p.tokenRefresh <= 0) { p.tokens = tk.max; p.tokenCooldown = 0; p.tokenRefresh = tk.refresh } // rolling refresh
+  }
   const ar = def.stats.armor
   if (ar) {
     if (p.armorWait < ar.regenDelay) p.armorWait++

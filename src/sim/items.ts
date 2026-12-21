@@ -75,7 +75,8 @@ export function itemAction(s: GameState, p: PlayerState, input: FrameInput, prev
 
 // Step, after movement and locks: carry, fall and land, expire, hats back by touch, new tablets,
 // and hatOff kept consistent with what exists (a hat lost off-stage, or cleared by a reset, comes back).
-export function updateItems(s: GameState, defs: Record<string, CharacterDef>, stage: Stage): void {
+// emptied: ids of players whose Token Budget hit 0 this frame (each drops its tablet).
+export function updateItems(s: GameState, defs: Record<string, CharacterDef>, stage: Stage, emptied: readonly number[] = []): void {
   for (const it of s.items) {
     if (it.heldBy >= 0) {
       const h = s.players[it.heldBy]
@@ -104,8 +105,7 @@ export function updateItems(s: GameState, defs: Record<string, CharacterDef>, st
     return true
   })
   for (const p of s.players) {
-    const tk = defs[p.charId].stats.tokens
-    if (tk && p.status !== 'dead' && p.tokenCooldown === tk.cooldown) {
+    if (p.status !== 'dead' && emptied.includes(p.id)) {
       s.items.push({ kind: 'tablet', owner: p.id, x: p.x, y: p.y, vx: 0, vy: 0, life: TABLET_LIFE, heldBy: -1 })
     }
     if (p.hatOff === 2 && !s.items.some(it => it.kind === 'hat' && it.owner === p.id)) p.hatOff = 0

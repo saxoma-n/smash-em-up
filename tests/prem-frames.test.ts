@@ -60,10 +60,10 @@ const held = (from: number, to: number, inp: FrameInput) => Object.fromEntries(A
 const spawnAt = (ss: GameState[]) => ss.findIndex(s => s.projectiles.some(pr => pr.owner === 0)) + 1 // doc frame
 const dmgTo = (ss: GameState[], t = 1) => ss.flatMap(s => s.events.filter(e => e.kind === 'hit' && e.target === t && e.damage > 0).map(e => e.damage))
 
-test('stats: 30 x 48 hurtbox, a 100-token budget with a 660-frame cooldown', () => {
+test('stats: 30 x 48 hurtbox, a 100-token budget refreshed every 660 frames', () => {
   expect(P.stats.width).toBe(f(30))
   expect(P.stats.height).toBe(f(48))
-  expect(P.stats.tokens).toEqual({ max: 100, cooldown: 660 })
+  expect(P.stats.tokens).toEqual({ max: 100, refresh: 660 })
 })
 
 test('token cost per move (owner decisions 2026-12-19)', () => {

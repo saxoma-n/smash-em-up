@@ -41,6 +41,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
   s.events = []
 
   const frozen: boolean[] = []
+  const emptied: number[] = [] // players whose Token Budget ran dry this frame
   for (let i = 0; i < n; i++) {
     const p = s.players[i]
     if (p.status === 'dead') continue
@@ -57,7 +58,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     const prev = prevInputs[i]
     if (p.bufIn && !fresh && ++p.bufAge > BUFFER) clearBuffer(p)
     const replay = p.bufIn !== null && !fresh // a buffered press may be replayed this frame
-    const status0 = p.status, move0 = p.moveId
+    const status0 = p.status, move0 = p.moveId, tokens0 = p.tokens
     applyDefense(p, input, prev, def, stage, s.players)
     applyJumpsquat(p, def, input)
     applyLag(p)
@@ -76,6 +77,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     // The press was spent: on a jump, or (fresh) on anything that changed the status or move this frame
     // (a chain, an item throw, a stored special's fire), so it is never replayed.
     if (p.jumpsLeft < jumps || (!squat && p.status === 'jumpsquat') || (fresh && (p.status !== status0 || p.moveId !== move0))) clearBuffer(p)
+    if (tokens0 > 0 && p.tokens === 0) emptied.push(p.id)
     const max = def.moves.nspecial?.chargeSpecial?.max
     if (max !== undefined && chargeBefore < max && p.storedCharge >= max) {
       s.events.push({ kind: 'chargeFull', x: p.x, y: p.y, attacker: p.id, target: p.id, damage: 0, angle: 0 })
@@ -84,7 +86,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
 
   pushApart(s, defs, stage, frozen)
   updateLocks(s, inputs, frozen, defs)
-  updateItems(s, defs, stage)
+  updateItems(s, defs, stage, emptied)
   spawnProjectiles(s, defs, frozen)
   stepProjectiles(s, defs, stage)
   resolveHits(s, defs, inputs)

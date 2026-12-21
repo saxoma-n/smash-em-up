@@ -46,7 +46,8 @@ export interface PlayerState {
   thrustAngle: number // current thrust angle (MoveDef.thrust), degrees, facing-relative
   storedCharge: number // stored-charge special frames (MoveDef.chargeSpecial); kept until fired or KO'd
   tokens: number // Token Budget left (CharStats.tokens; 0 without one)
-  tokenCooldown: number // frames left of "Context Limit Reached"; tokens refill to max when it reaches 0
+  tokenCooldown: number // frames left of "Context Limit Reached" (ends with the next refresh)
+  tokenRefresh: number // frames until the rolling refresh refills tokens to max (CharStats.tokens.refresh)
   armorHp: number // Carb Armor pool, tenths (CharStats.armor; 0 without one)
   armorWait: number // frames since the last unshielded hit (capped at the pool's regenDelay)
   hatOff: number // 0 = hat on, 1 = thrown (a boomerang projectile is out), 2 = dropped (a 'hat' item)

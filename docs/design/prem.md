@@ -8,7 +8,8 @@ Prem fights with an energized cursor stylus and a floating prompt interface gove
 - When the Token Budget reaches zero ("Context Limit Reached"), Prem enters a cooldown window.
 - His energized cursor blade downgrades to a weak, short-range plastic stylus.
 - His advanced prompt spells become locked until the Token Budget resets on a fixed rolling timer.
-- A full context refresh takes roughly 11 seconds.
+- The context window refreshes every 11 seconds on that rolling timer whether or not the budget is empty: the timer never stops, and each refresh refills the Token Budget to full.
+- Running dry therefore locks him only until the next refresh: anywhere from a moment to the full 11 seconds.
 - When the Token Budget is drained, Prem automatically discards his exhausted prompt tablet.
   - It can be caught and hurled as a fast, high-knockback projectile.
   - Projectile damage: **18.0%**.

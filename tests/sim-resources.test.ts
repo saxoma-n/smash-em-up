@@ -24,7 +24,7 @@ const TOK: CharacterDef = synthChar('tok', {
   nair: empty({ landingLag: 4 }), nairE: empty({ landingLag: 4, energy: { cost: 15, fallback: 'nair' } }),
   fair: empty({ landingLag: 4 }), fairE: empty({ landingLag: 4, energy: { cost: 15, fallback: 'fair' } }),
   bair: empty({ landingLag: 4 }),
-}, { stats: { ...TESTER.stats, tokens: { max: 100, cooldown: 660 } } })
+}, { stats: { ...TESTER.stats, tokens: { max: 100, refresh: 660 } } })
 const ARM: CharacterDef = synthChar('arm', {
   dspecial: empty({ startup: 40, armor: { from: 0, to: 40 } }),
 }, { stats: { ...TESTER.stats, armor: { max: 360, regenDelay: 90, regenRate: 1, breakStun: 120 } } })
@@ -41,7 +41,7 @@ const p0 = (ss: GameState[], i = ss.length - 1) => ss[i].players[0]
 test('createGame seeds the new player fields', () => {
   const g = createGame(['tok', 'arm', 'tester'], 3, 1, { defs: DEFS })
   const [t, a, x] = g.players
-  expect([t.tokens, t.tokenCooldown, t.armorHp, t.armorWait]).toEqual([100, 0, 0, 0])
+  expect([t.tokens, t.tokenCooldown, t.tokenRefresh, t.armorHp, t.armorWait]).toEqual([100, 0, 660, 0, 0])
   expect([a.tokens, a.armorHp]).toEqual([0, 360])
   expect([x.tokens, x.armorHp, x.hatOff, x.heldBy, x.holding, x.buried, x.item]).toEqual([0, 0, 0, -1, -1, 0, -1])
   expect(g.items).toEqual([])
@@ -58,11 +58,25 @@ test('emptying the budget clamps at 0, starts the cooldown and drops exactly one
   const ss = runFrames(g, DEFS, 11, (i, k) => (i === 0 && k === 0 ? btn(BTN.C_RIGHT) : NEUTRAL))
   const p = p0(ss, 0)
   expect(p.tokens).toBe(0)
-  expect(p.tokenCooldown).toBe(660)
+  expect(p.tokenCooldown).toBe(p.tokenRefresh) // locked until the next rolling refresh
   expect(ss[0].items).toEqual([{ kind: 'tablet', owner: 0, x: p.x, y: 0, vx: 0, vy: 0, life: 600, heldBy: -1 }])
   expect(ss[10].items.length).toBe(1)
   expect(ss[10].items[0].life).toBe(590)
-  expect(p0(ss).tokenCooldown).toBe(650)
+  expect(p0(ss).tokenCooldown).toBe(p.tokenCooldown - 10)
+})
+
+test('the budget refreshes on a rolling timer even with tokens left', () => {
+  const g = tokGame(); g.players[0].tokens = 40; g.players[0].tokenRefresh = 5
+  const ss = runFrames(g, DEFS, 6)
+  expect([p0(ss, 3).tokens, p0(ss, 3).tokenRefresh]).toEqual([40, 1])
+  expect([p0(ss, 4).tokens, p0(ss, 4).tokenRefresh]).toEqual([100, 660])
+})
+
+test('running dry just before a refresh locks only until it', () => {
+  const g = tokGame(); g.players[0].tokens = 10; g.players[0].tokenRefresh = 100
+  const ss = runFrames(g, DEFS, 101, (i, k) => (i === 0 && k === 0 ? btn(BTN.C_RIGHT) : NEUTRAL))
+  expect([p0(ss, 0).tokens, p0(ss, 0).tokenCooldown]).toEqual([0, 99])
+  expect([p0(ss, 99).tokens, p0(ss, 99).tokenCooldown]).toEqual([100, 0])
 })
 
 test('in cooldown: fallbacks replace energy moves, fallback-less ones do not start, self fallbacks are free', () => {
@@ -78,7 +92,7 @@ test('in cooldown: fallbacks replace energy moves, fallback-less ones do not sta
 })
 
 test('the budget refills to max exactly once, when the cooldown reaches 0', () => {
-  const g = tokGame(); g.players[0].tokens = 0; g.players[0].tokenCooldown = 660
+  const g = tokGame(); g.players[0].tokens = 0; g.players[0].tokenCooldown = 660; g.players[0].tokenRefresh = 660
   const ss = runFrames(g, DEFS, 700)
   expect([p0(ss, 658).tokens, p0(ss, 658).tokenCooldown]).toEqual([0, 1])
   expect([p0(ss, 659).tokens, p0(ss, 659).tokenCooldown]).toEqual([100, 0])
@@ -87,7 +101,7 @@ test('the budget refills to max exactly once, when the cooldown reaches 0', () =
 })
 
 test('a KO during the cooldown neither resets nor extends it (Review Focus 1)', () => {
-  const g = tokGame(); g.players[0].tokens = 0; g.players[0].tokenCooldown = 660
+  const g = tokGame(); g.players[0].tokens = 0; g.players[0].tokenCooldown = 660; g.players[0].tokenRefresh = 660
   g.players[0].x = MAIN_STAGE.blast.right + f(10) // KO'd on the first frame
   const ss = runFrames(g, DEFS, 700)
   expect(ss[0].events.some(e => e.kind === 'ko' && e.target === 0)).toBe(true)
