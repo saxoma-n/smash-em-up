@@ -19,6 +19,8 @@ const shot: ProjectileDef = { move: 'nspecial', w: f(10), h: f(10), vx: f(4), vy
 const HL: CharacterDef = synthChar('hl', {
   jab: { startup: 2, active: 1, endlag: 10, hitboxes: [hb(20, 0, 30, 30, 7.5, 3, 2, 45, 10, 2, 2)] },
   ftilt: { startup: 2, active: 1, endlag: 10, hitboxes: [hb(20, 0, 30, 30, 6, 3, 2, 45, 10, 2, 2)] },
+  utilt: { startup: 2, active: 1, endlag: 10, hitboxes: [{ ...hb(20, 0, 30, 30, 2.5, 3, 2, 45, 10, 2, 2), hitlag: 7 }] },
+  usmash: { startup: 2, active: 1, endlag: 10, chargeFrame: 1, hitboxes: [hb(20, 0, 30, 30, 7.5, 3, 2, 45, 10, 2, 2)] },
   nspecial: { startup: 1, active: 1, endlag: 10, hitboxes: [], spawn: { frame: 1, kind: 0, x: f(20), y: 0 } },
 }, { projectiles: [shot] })
 const DEFS = defsWith(HL)
@@ -52,20 +54,35 @@ const snap = (s: GameState, i: number) => {
   return { x: p.x, y: p.y, vx: p.vx, vy: p.vy, statusFrame: p.statusFrame, hitstun: p.hitstun, status: p.status }
 }
 
-test('hitlagFor bounds', () => {
-  expect(hitlagFor(18)).toBe(3)
-  expect(hitlagFor(75)).toBe(6)
-  expect(hitlagFor(260)).toBe(13)
+test('hitlagFor: 4 + 0.65 per percent, 4..15', () => {
+  expect(hitlagFor(0)).toBe(4)
+  expect(hitlagFor(18)).toBe(5)
+  expect(hitlagFor(75)).toBe(8)
+  expect(hitlagFor(130)).toBe(12)
+  expect(hitlagFor(260)).toBe(15)
   expect(hitlagFor(2000)).toBe(15)
-  expect(hitlagFor(0)).toBe(3)
 })
 
-test('a 7.5% melee hit freezes attacker and target 6 frames', () => {
+test('a hitbox hitlag overrides the formula', () => {
+  const up: FrameInput = { buttons: BTN.ATTACK, sx: 0, sy: -64 } // a tilt, not a smash flick
+  const { s } = runToHit(duel(), [up, NEUTRAL])
+  expect(s.players[0].hitlag).toBe(7)
+  expect(s.players[1].hitlag).toBe(7)
+})
+
+test('smash attacks freeze 25% longer', () => {
+  const { s } = runToHit(duel(), [{ buttons: BTN.C_UP, sx: 0, sy: 0 }, NEUTRAL])
+  expect(s.players[0].moveId).toBe('usmash')
+  expect(s.players[1].hitlag).toBe(Math.min(15, Math.floor((hitlagFor(75) * 5) / 4)))
+})
+
+test('a 7.5% melee hit freezes attacker and target hitlagFor(75) frames', () => {
+  const H = hitlagFor(75)
   let { s, next } = runToHit(duel(), [ATK, NEUTRAL])
-  expect(s.players[0].hitlag).toBe(6)
-  expect(s.players[1].hitlag).toBe(6)
+  expect(s.players[0].hitlag).toBe(H)
+  expect(s.players[1].hitlag).toBe(H)
   const a0 = snap(s, 0), t0 = snap(s, 1)
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < H; i++) {
     s = next(s)
     expect(snap(s, 0)).toEqual(a0)
     expect(snap(s, 1)).toEqual(t0)
@@ -79,7 +96,7 @@ test('projectile body hits freeze only the target', () => {
   const { s } = runToHit(duel(40), [SP, NEUTRAL])
   expect(s.events[0].kind).toBe('hit')
   expect(s.players[0].hitlag).toBe(0)
-  expect(s.players[1].hitlag).toBe(6)
+  expect(s.players[1].hitlag).toBe(hitlagFor(75))
 })
 
 test('projectile shield hits freeze nobody', () => {

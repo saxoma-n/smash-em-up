@@ -26,9 +26,9 @@ export const RESPAWN_FRAMES = 60
 export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
 export const PULL_MAX = 1536 // fastest pull (MoveDef hitbox pull), fixed-point px/frame (6 px/frame)
 
-// Hit freeze in frames for a hit of damageTenths: 3 + 1 per 2.5%, 3..15 (rules.md: 3 to 15 frames).
+// Hit freeze in frames for a hit of damageTenths: 4 + 0.65 per percent, 4..15 (rules.md: 3 to 15 frames).
 export function hitlagFor(damageTenths: number): number {
-  return Math.min(15, Math.max(3, 3 + Math.floor(damageTenths / 25)))
+  return Math.min(15, 4 + Math.floor((damageTenths * 65) / 1000))
 }
 
 // Shield stun of a hit: its explicit shieldstun, else about 0.8 frames per percent + 2.
@@ -80,7 +80,7 @@ export function groupOf(b: HitboxDef, statusFrame: number): number {
 
 // shielded is read before any hit applies, so a shield broken this frame still absorbs every
 // hit of the frame (order-independent). facing is the launch direction (attacker's or projectile's).
-interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean; ex: number; ey: number; bx: number; by: number; bury?: number; counter?: NonNullable<MoveDef['counter']> }
+interface Hit { attacker: number; move: string; projectile: boolean; smash?: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean; ex: number; ey: number; bx: number; by: number; bury?: number; counter?: NonNullable<MoveDef['counter']> }
 
 // Centre of the overlap of two boxes (centre + full size), per axis.
 function overlapCentre(a: number, aw: number, b: number, bw: number): number {
@@ -127,7 +127,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       // Recorded before any hit applies, so an attacker interrupted by a same-frame hit ends with
       // empty hitIds whatever the player order.
       attacker.hitIds.push(hitKey(target.id, groupOf(box, attacker.statusFrame)))
-      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield', ex, ey, bx, by: acy + box.y, bury: box.bury })
+      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, smash: adef.moves[attacker.moveId!]?.chargeFrame !== undefined, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield', ex, ey, bx, by: acy + box.y, bury: box.bury })
     }
   }
   const spent = new Set<number>() // indexes of projectiles that end this frame (hit something, or a finalHit)
@@ -177,11 +177,13 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
   for (const { e } of evs) state.events.push(e)
   const broke = new Set<number>() // targets whose armor broke this frame (the dizzy survives later hits)
   const hatDrops: PlayerState[] = []
-  for (const { attacker, move, projectile, facing, target, hb, kb, shielded, bx, by, bury, counter } of hits) {
+  for (const { attacker, move, projectile, smash, facing, target, hb, kb, shielded, bx, by, bury, counter } of hits) {
     // Hitlag: a melee hit (body or shield) freezes attacker and target; a projectile body hit freezes
     // only the target; a projectile shield hit freezes nobody (the doc's projectile shield advantage
-    // assumes no freeze). Several hits on a frame keep the largest. A counter freezes both `freeze` frames.
-    const hl = counter ? counter.freeze : hitlagFor(hb.damage)
+    // assumes no freeze). Several hits on a frame keep the largest. A counter freezes both `freeze` frames;
+    // a hitbox's own `hitlag` wins over the formula; smash attacks (moves with chargeFrame) freeze x1.25.
+    const base = hb.hitlag ?? hitlagFor(hb.damage)
+    const hl = counter ? counter.freeze : smash && hb.hitlag === undefined ? Math.min(15, Math.floor((base * 5) / 4)) : base
     if (!projectile) {
       const a = state.players[attacker]
       a.hitlag = Math.max(a.hitlag, hl)

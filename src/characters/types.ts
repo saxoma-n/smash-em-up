@@ -49,10 +49,11 @@ export interface HitboxDef {
   // group = group + 64 * floor((statusFrame - activeFrom) / rehit)).
   rehit?: number
   bury?: number // a grounded target is planted for this many frames (status 'buried') instead of launched
+  hitlag?: number // freeze frames for this hitbox's hits, instead of hitlagFor (sim/combat.ts)
 }
 
 // Hit stats shared by hitboxes and projectiles (what knockback and hitstun read).
-export type HitStats = Pick<HitboxDef, 'damage' | 'baseKb' | 'kbGrowth' | 'angle' | 'hitstun' | 'shieldstun' | 'pull'>
+export type HitStats = Pick<HitboxDef, 'damage' | 'baseKb' | 'kbGrowth' | 'angle' | 'hitstun' | 'shieldstun' | 'pull' | 'hitlag'>
 
 // One projectile type. Sizes, speeds and gravity are fixed-point; vx is facing right (mirrored by
 // facing at spawn); gravity is added to vy each frame; life is in frames.

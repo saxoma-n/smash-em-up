@@ -261,9 +261,9 @@ export function poseFor(p: PlayerState, def: CharacterDef, t = 0): Pose {
   }
 }
 
-// Hitlag micro-shake (world units): 0 without hitlag, else +-(1 + hitlag * 0.25) alternating by frame parity.
+// Hitlag micro-shake (world units): 0 without hitlag, else +-(2 + hitlag * 0.5) alternating by frame parity.
 export function hitlagShake(p: PlayerState, frame: number): { x: number; y: number } {
   if (p.hitlag === 0) return { x: 0, y: 0 }
-  const a = (1 + p.hitlag * 0.25) * (frame % 2 === 0 ? 1 : -1)
+  const a = (2 + p.hitlag * 0.5) * (frame % 2 === 0 ? 1 : -1)
   return { x: a, y: -a * 0.4 }
 }

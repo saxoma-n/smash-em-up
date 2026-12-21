@@ -81,7 +81,7 @@ test('faceFor: idle, attack, hurt, launched', () => {
 test('hitlagShake is zero without hitlag and alternates with it', () => {
   expect(hitlagShake(ekansh({ hitlag: 0 }), 7)).toEqual({ x: 0, y: 0 })
   const a = hitlagShake(ekansh({ hitlag: 8 }), 10), b = hitlagShake(ekansh({ hitlag: 8 }), 11)
-  expect(Math.abs(a.x)).toBeCloseTo(3)
+  expect(Math.abs(a.x)).toBeCloseTo(6) // 2 + hitlag * 0.5
   expect(b.x).toBeCloseTo(-a.x)
 })
 

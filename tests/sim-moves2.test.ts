@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { hb } from '../src/characters/build'
 import { validateCharacters } from '../src/characters'
 import type { CharacterDef, MoveDef, ProjectileDef } from '../src/characters/types'
-import { resolveHits } from '../src/sim/combat'
+import { hitlagFor, resolveHits } from '../src/sim/combat'
 import { toFixed } from '../src/sim/fixed'
 import { advanceMove, startMove } from '../src/sim/moves'
 import { BTN, NEUTRAL, type FrameInput, type GameState } from '../src/sim/types'
@@ -172,7 +172,7 @@ test('a bury hit plants a grounded target: no launch, no actions, then idle', ()
   resolveHits(g, BDEFS)
   const t = g.players[1]
   expect(t).toMatchObject({ status: 'buried', buried: 40, percent: 115, vx: 0, vy: 0, grounded: true })
-  expect(t.hitlag).toBe(7)
+  expect(t.hitlag).toBe(hitlagFor(115))
   g.players[0].status = 'idle'; g.players[0].moveId = null
   const ss = runFrames(g, BDEFS, 60, (i, k) => (i === 1 ? btn(k % 2 ? BTN.ATTACK | BTN.JUMP : BTN.SPECIAL) : NEUTRAL))
   expect(ss[45].players[1].status).toBe('buried')
