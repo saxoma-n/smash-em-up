@@ -4,7 +4,7 @@ import { applyDefense } from './defense'
 import { itemAction, updateItems } from './items'
 import { updateLocks } from './locks'
 import { advanceMove, chainMove, selectMove, startMove } from './moves'
-import { applyJumpsquat, applyLag, applyMovement } from './physics'
+import { applyJumpsquat, applyLag, applyMovement, pushApart } from './physics'
 import { spawnProjectiles, stepProjectiles } from './projectiles'
 import { MAIN_STAGE, type Stage } from './stage'
 import { cloneState } from './state'
@@ -24,7 +24,7 @@ const clearBuffer = (p: PlayerState) => { p.bufIn = null; p.bufPrev = null; p.bu
 //      item pickup/throw or move select -> movement (a player in hitlag only counts it down; a 'held'
 //      or 'buried' player does none of it). Dead players are skipped entirely; players waiting to
 //      respawn only tick resources and stay parked at spawn.
-//   2. updateLocks -> updateItems -> spawnProjectiles -> stepProjectiles -> resolveHits (players, then projectiles) -> checkKOs
+//   2. pushApart -> updateLocks -> updateItems -> spawnProjectiles -> stepProjectiles -> resolveHits (players, then projectiles) -> checkKOs
 //   3. tickTimers for every player that is not dead and was not frozen this frame
 //   4. frame++
 // Defense must run before movement: a ledge JUMP is released by defense and jumped by physics on
@@ -82,6 +82,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     }
   }
 
+  pushApart(s, defs, stage, frozen)
   updateLocks(s, inputs, frozen, defs)
   updateItems(s, defs, stage)
   spawnProjectiles(s, defs, frozen)

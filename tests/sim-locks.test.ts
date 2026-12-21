@@ -41,7 +41,7 @@ test('a lock catches the first opponent in its box: held, linked, and the holder
   expect([h.moveId, h.statusFrame, h.holding]).toEqual(['dspecialDrain', 0, 1])
   expect([v.status, v.heldBy, v.moveId]).toEqual(['held', 0, null])
   // The victim's body centre sits on the catch point (the lock box centre), feet never below the holder's.
-  expect(v.x).toBe(f(30))
+  expect(v.x).toBe(h.x + f(30)) // relative: push may nudge the holder on the approach
   expect(v.y).toBe(0)
   expect(runFrames(grab('dspecial', 80), DEFS, 30).some(heldNow)).toBe(false) // out of reach
 })

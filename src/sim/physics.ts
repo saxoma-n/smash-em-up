@@ -3,7 +3,7 @@ import { fmul } from './fixed'
 import { cosFP, sinFP, stickAngle } from './trig'
 import { motionAt } from './moves'
 import type { Stage } from './stage'
-import { BTN, type FrameInput, type PlayerState, type Status } from './types'
+import { BTN, type FrameInput, type GameState, type PlayerState, type Status } from './types'
 
 const STICK_DEADZONE = 24 // |sx| below this is neutral
 export const SHORT_HOP = 179 // x0.7 jump speed when JUMP is released before jumpsquat ends (about half the height)
@@ -283,4 +283,41 @@ function pushOutOfSlabs(p: PlayerState, def: CharacterDef, stage: Stage): void {
       p.vx = Math.max(p.vx, 0)
     }
   }
+}
+
+// Fighters push each other apart instead of overlapping (rules.md "Movement & Knockback"): each pair
+// whose bodies overlap is separated by the overlap, split between the two and at most PUSH_MAX each per
+// frame, so running into someone shoves both along at about half speed. A grounded fighter is never
+// pushed past its platform's edge (the other one takes the rest). Fighters that are frozen, launched,
+// held, buried, dodging or on a ledge are neither pushed nor push. All pairs are measured before any
+// moves, so the result does not depend on player order.
+export const PUSH_MAX = 768 // 3 px/f
+const NO_PUSH: readonly Status[] = ['dead', 'hitstun', 'held', 'buried', 'dodge', 'ledge']
+
+export function pushApart(s: GameState, defs: Record<string, CharacterDef>, stage: Stage, frozen: readonly boolean[]): void {
+  const ps = s.players
+  const can = (p: PlayerState, i: number) => !frozen[i] && p.respawn <= 0 && p.holding < 0 && p.heldBy < 0 && !NO_PUSH.includes(p.status)
+  const room = (p: PlayerState, dir: -1 | 1) => {
+    const pl = p.grounded ? platformById(stage, p.onPlatform) : undefined
+    return pl ? Math.max(0, dir < 0 ? p.x - pl.x1 : pl.x2 - p.x) : Infinity
+  }
+  const dx = ps.map(() => 0)
+  for (let i = 0; i < ps.length; i++) {
+    for (let j = i + 1; j < ps.length; j++) {
+      const a = ps[i], b = ps[j]
+      if (!can(a, i) || !can(b, j)) continue
+      const sa = defs[a.charId].stats, sb = defs[b.charId].stats
+      if (a.y - sa.height >= b.y || b.y - sb.height >= a.y) continue
+      const ov = ((sa.width + sb.width) >> 1) - Math.abs(a.x - b.x)
+      if (ov <= 0) continue
+      const [l, r] = a.x < b.x || (a.x === b.x && a.id < b.id) ? [i, j] : [j, i]
+      const rl = room(ps[l], -1), rr = room(ps[r], 1)
+      let ml = Math.min(Math.ceil(ov / 2), PUSH_MAX, rl)
+      const mr = Math.min(ov - ml, PUSH_MAX, rr)
+      ml = Math.min(ov - mr, PUSH_MAX, rl)
+      dx[l] -= ml
+      dx[r] += mr
+    }
+  }
+  ps.forEach((p, i) => { p.x += dx[i] })
 }
