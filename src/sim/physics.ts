@@ -1,4 +1,4 @@
-import type { CharacterDef } from '../characters/types'
+import type { CharacterDef, CharStats } from '../characters/types'
 import { fmul } from './fixed'
 import { cosFP, sinFP, stickAngle } from './trig'
 import { motionAt } from './moves'
@@ -8,6 +8,24 @@ import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 const STICK_DEADZONE = 24 // |sx| below this is neutral
 export const JUMPSQUAT = 3 // frames on the ground between a ground jump press and leaving the ground
 export const STICK_DOWN = 64 // sy at or above this counts as DOWN (y grows downward, so +sy = down)
+
+// Launches (rules.md "Movement & Knockback"): launch velocity is knockback x1.5 (LAUNCH_MUL); in
+// hitstun it decays KB_DECAY per airborne frame (split over the axes by their share, rising vy only),
+// gravity is halved, and a hitstun landing at BOUNCE_MIN or faster bounces up at BOUNCE_KEEP.
+export const LAUNCH_MUL = 384
+export const KB_DECAY = 77
+export const HITSTUN_GRAVITY = 128
+export const BOUNCE_MIN = 2048
+export const BOUNCE_KEEP = 128
+
+// One airborne hitstun frame of velocity: knockback decay, then half gravity (capped at fallSpeed).
+export function hitstunStep(p: { vx: number; vy: number }, st: CharStats): void {
+  const ax = Math.abs(p.vx), ay = p.vy < 0 ? -p.vy : 0
+  const dx = ay === 0 ? KB_DECAY : Math.floor((KB_DECAY * ax) / (ax + ay))
+  p.vx = approach(p.vx, 0, dx)
+  if (ay > 0) p.vy = approach(p.vy, 0, KB_DECAY - dx)
+  p.vy = Math.min(p.vy + fmul(st.gravity, HITSTUN_GRAVITY), st.fallSpeed)
+}
 
 // Movement statuses this module owns; anything else (attack, hitstun, ...) is left alone.
 const MOVE_STATUSES: readonly Status[] = ['idle', 'run', 'jump', 'fall']
@@ -141,6 +159,7 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   // An air stall (MoveDef.airStall) holds vy at 0 instead.
   if (thrusting) { /* velocity set above */ }
   else if (!p.grounded && p.stallLeft > 0) { p.stallLeft--; p.vy = 0 }
+  else if (!p.grounded && p.status === 'hitstun') hitstunStep(p, st)
   else if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
   if (key?.vy !== undefined) p.vy = key.vy
 
@@ -177,7 +196,10 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
       if (prevY > pl.y || p.y < pl.y) continue
       if (land === -1 || pl.y < stage.platforms[land].y) land = i
     }
-    if (land !== -1) {
+    if (land !== -1 && p.status === 'hitstun' && p.vy >= BOUNCE_MIN) {
+      p.y = stage.platforms[land].y
+      p.vy = -fmul(p.vy, BOUNCE_KEEP)
+    } else if (land !== -1) {
       const pl = stage.platforms[land]
       p.y = pl.y
       p.vy = 0

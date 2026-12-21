@@ -4,6 +4,7 @@ import { FP, fmul } from './fixed'
 import { dropItem, koItems } from './items'
 import { freeLock } from './locks'
 import { activeHitboxes, CHARGE_MAX, startMove } from './moves'
+import { LAUNCH_MUL } from './physics'
 import { dropHat, hatOf, projectileDef, projectileStats, spawnChild } from './projectiles'
 import type { Stage } from './stage'
 import { cosFP, sinFP } from './trig'
@@ -270,10 +271,11 @@ function interrupt(t: PlayerState): void {
   t.buried = 0
 }
 
-// Launches target at speed kb along hb.angle (mirrored by facing) with hitstunFor + extraStun frames.
+// Launches target at speed kb x LAUNCH_MUL along hb.angle (mirrored by facing) with hitstunFor(kb) + extraStun frames.
 export function launch(target: PlayerState, hb: HitStats, kb: number, facing: 1 | -1, extraStun = 0): void {
-  target.vx = facing * fmul(kb, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
-  target.vy = -fmul(kb, sinFP(hb.angle)) + 0
+  const speed = fmul(kb, LAUNCH_MUL)
+  target.vx = facing * fmul(speed, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
+  target.vy = -fmul(speed, sinFP(hb.angle)) + 0
   // Launching must leave the ground, or physics would glue the target back to the platform.
   target.grounded = false
   target.onPlatform = -1

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { CharacterDef } from '../../characters/types'
 import { toPx } from '../../sim/fixed'
 import type { Stage } from '../../sim/stage'
+import { hitstunStep } from '../../sim/physics'
 import type { GameState, PlayerState } from '../../sim/types'
 import { toWorld } from '../coords'
 import { charDefOf } from '../defs'
@@ -9,15 +10,16 @@ import type { FxLedger } from './ledger'
 import { hash, Particles, softDisc } from './pool'
 import type { View3DWithEvents } from './sparks'
 
-// Pure: will this launch cross the blast zone? A ballistic run of p's velocity under its gravity
-// (capped at fallSpeed, as physics.ts does) over its remaining hitstun; true if the feet leave the zone.
+// Pure: will this launch cross the blast zone? A run of p's velocity through physics' hitstunStep
+// (decay + half gravity) over its remaining hitstun; true if the feet leave the zone.
 export function predictKO(p: PlayerState, def: CharacterDef, stage: Stage): boolean {
   if (p.status !== 'hitstun' || p.hitstun <= 0) return false
   const b = stage.blast
-  let x = p.x, y = p.y, vy = p.vy
+  let x = p.x, y = p.y
+  const v = { vx: p.vx, vy: p.vy }
   for (let i = 0; i < p.hitstun; i++) {
-    vy = Math.min(vy + def.stats.gravity, def.stats.fallSpeed)
-    x += p.vx; y += vy
+    hitstunStep(v, def.stats)
+    x += v.vx; y += v.vy
     if (x < b.left || x > b.right || y < b.top || y > b.bottom) return true
   }
   return false
