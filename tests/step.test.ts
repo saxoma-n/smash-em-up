@@ -117,7 +117,7 @@ function replay(s0: GameState, log: FrameInput[][], from = 0, to = log.length) {
   return { s, sums }
 }
 
-const SEED = 1 // chosen for a match where hits, KOs, shields, dodges and ledge grabs all happen (re-chosen when hitlag became 4 + 0.65/%)
+const SEED = 3 // chosen for a match where hits, KOs, shields, dodges and ledge grabs all happen (re-chosen for the hitlag rework and again for short hop / fast-fall)
 const LONG = record(4, 2000, SEED)
 
 test('step does not mutate its input state', () => {

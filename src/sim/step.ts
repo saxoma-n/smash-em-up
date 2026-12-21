@@ -48,7 +48,7 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     const input = inputs[i]
     const prev = prevInputs[i]
     applyDefense(p, input, prev, def, stage, s.players)
-    applyJumpsquat(p, def)
+    applyJumpsquat(p, def, input)
     applyLag(p)
     // A running move advances; one that ends this frame frees the player to start the next.
     if (p.status === 'attack') advanceMove(p, def, input, prev)

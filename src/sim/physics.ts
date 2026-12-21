@@ -6,6 +6,8 @@ import type { Stage } from './stage'
 import { BTN, type FrameInput, type PlayerState, type Status } from './types'
 
 const STICK_DEADZONE = 24 // |sx| below this is neutral
+export const SHORT_HOP = 179 // x0.7 jump speed when JUMP is released before jumpsquat ends (about half the height)
+export const FAST_FALL = 410 // x1.6 fall speed while DOWN is held in the air, from the apex on
 export const JUMPSQUAT = 3 // frames on the ground between a ground jump press and leaving the ground
 export const STICK_DOWN = 64 // sy at or above this counts as DOWN (y grows downward, so +sy = down)
 
@@ -74,10 +76,11 @@ function leaveGround(p: PlayerState, maxJumps: number): void {
 // applyMovement); this runs right after defense, before move selection, and launches the jump on
 // the JUMPSQUAT-th frame, so an aerial pressed on that frame comes out on time (out-of-shield
 // aerial = JUMPSQUAT + its startup). A hit during jumpsquat replaces the status: no jump follows.
-export function applyJumpsquat(p: PlayerState, def: CharacterDef): void {
+// JUMP still held on that frame gives a full hop, released a short hop.
+export function applyJumpsquat(p: PlayerState, def: CharacterDef, input: FrameInput): void {
   if (p.status !== 'jumpsquat') return
   if (++p.statusFrame < JUMPSQUAT) return
-  p.vy = -def.stats.jumpVel
+  p.vy = (input.buttons & BTN.JUMP) !== 0 ? -def.stats.jumpVel : -fmul(def.stats.jumpVel, SHORT_HOP)
   p.jumpsLeft--
   p.grounded = false
   p.onPlatform = -1
@@ -109,7 +112,8 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   // Horizontal.
   if (p.grounded) {
     if (dir !== 0) {
-      p.vx = approach(p.vx, dir * st.runSpeed, st.groundAccel)
+      // Reversing brakes and accelerates at once, so turnarounds (dash dancing) are snappy.
+      p.vx = approach(p.vx, dir * st.runSpeed, Math.sign(p.vx) === -dir ? st.groundAccel + st.friction : st.groundAccel)
       p.facing = dir as 1 | -1
     } else {
       p.vx = approach(p.vx, 0, st.friction)
@@ -157,10 +161,13 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
 
   // Gravity (scaled by the motion key), then the key's vy override, which may exceed fallSpeed.
   // An air stall (MoveDef.airStall) holds vy at 0 instead.
+  const stalling = !p.grounded && p.stallLeft > 0
   if (thrusting) { /* velocity set above */ }
-  else if (!p.grounded && p.stallLeft > 0) { p.stallLeft--; p.vy = 0 }
+  else if (stalling) { p.stallLeft--; p.vy = 0 }
   else if (!p.grounded && p.status === 'hitstun') hitstunStep(p, st)
   else if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
+  // Fast-fall: holding DOWN past the apex (not in hitstun, a thrust or an air stall) falls at FAST_FALL x fallSpeed.
+  if (!p.grounded && !thrusting && !stalling && p.vy >= 0 && p.hitstun <= 0 && isDown(input)) p.vy = Math.max(p.vy, fmul(st.fallSpeed, FAST_FALL))
   if (key?.vy !== undefined) p.vy = key.vy
 
   // Integrate.

@@ -29,13 +29,12 @@ test('ground jump leaves the ground on the 4th frame', () => {
   let s = grounded()
   let prev: FrameInput = NEUTRAL
   for (let i = 0; i < 3; i++) {
-    const inp = i === 0 ? JUMP : NEUTRAL
-    s = step(s, [inp, NEUTRAL], [prev, NEUTRAL], MAIN_STAGE)
-    prev = inp
+    s = step(s, [JUMP, NEUTRAL], [prev, NEUTRAL], MAIN_STAGE) // held: a full hop
+    prev = JUMP
     expect(s.players[0].grounded, `step ${i + 1}`).toBe(true)
     expect(s.players[0].status).toBe('jumpsquat')
   }
-  s = step(s, [NEUTRAL, NEUTRAL], [NEUTRAL, NEUTRAL], MAIN_STAGE)
+  s = step(s, [JUMP, NEUTRAL], [JUMP, NEUTRAL], MAIN_STAGE)
   expect(s.players[0].grounded).toBe(false)
   expect(s.players[0].status).toBe('jump')
   expect(s.players[0].vy).toBe(-TESTER.stats.jumpVel + TESTER.stats.gravity)
