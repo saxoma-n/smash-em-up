@@ -175,9 +175,10 @@ test('a bury hit plants a grounded target: no launch, no actions, then idle', ()
   expect(t.hitlag).toBe(hitlagFor(115))
   g.players[0].status = 'idle'; g.players[0].moveId = null
   const ss = runFrames(g, BDEFS, 60, (i, k) => (i === 1 ? btn(k % 2 ? BTN.ATTACK | BTN.JUMP : BTN.SPECIAL) : NEUTRAL))
-  expect(ss[45].players[1].status).toBe('buried')
-  expect(ss[46].players[1]).toMatchObject({ status: 'idle', buried: 0 })
-  expect(ss.slice(0, 46).every(s => s.players[1].x === f(26) && s.players[1].y === 0)).toBe(true)
+  const end = hitlagFor(115) + 39 // frozen first, then 40 buried frames
+  expect(ss[end - 1].players[1].status).toBe('buried')
+  expect(ss[end].players[1]).toMatchObject({ status: 'idle', buried: 0 })
+  expect(ss.slice(0, end).every(s => s.players[1].x === f(26) && s.players[1].y === 0)).toBe(true)
 })
 
 test('a hit while buried launches normally and clears it; an airborne target is launched, not buried', () => {
