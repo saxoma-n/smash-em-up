@@ -4,23 +4,23 @@ import { toPx } from '../sim/fixed'
 import type { Stage } from '../sim/stage'
 import type { GameState } from '../sim/types'
 
-const PAD = 70 // world px kept around the stage and every fighter
+const PAD = 90 // world px kept around every fighter
 const EDGE_NEAR = 150 // a blast edge this close to a fighter comes into frame
-const MIN_DIST = 260
+const MIN_DIST = 420 // closest zoom: a close-quarters fight fills about a quarter of the height
 const MARGIN = 1.08 // slack for the camera's downward pitch
 export const PITCH_DEG = 4
 
 export interface CameraTarget { x: number; y: number; dist: number; rect: { x1: number; x2: number; y1: number; y2: number } }
 
-// What the follow camera frames (sim px, y down in rect): every platform and every fighter in play,
-// padded, plus any blast edge within EDGE_NEAR of a fighter, clamped to the blast zone. x/y is the
+// What the follow camera frames (sim px, y down in rect): every fighter in play, padded (so it zooms in
+// on close fights; the main platform when nobody is in play), plus any blast edge within EDGE_NEAR of a
+// fighter, clamped to the blast zone. x/y is the
 // world-space aim point (y up) and dist the camera distance that fits the rect in the vertical FOV.
 export function cameraTarget(stage: Stage, s: GameState, fovDeg: number, aspect: number): CameraTarget {
   let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity
   const add = (ax: number, ay: number, bx: number, by: number) => {
     x1 = Math.min(x1, ax); y1 = Math.min(y1, ay); x2 = Math.max(x2, bx); y2 = Math.max(y2, by)
   }
-  for (const pl of stage.platforms) add(toPx(pl.x1), toPx(pl.y), toPx(pl.x2), toPx(pl.y + pl.depth))
   const b = { l: toPx(stage.blast.left), r: toPx(stage.blast.right), t: toPx(stage.blast.top), bo: toPx(stage.blast.bottom) }
   for (const p of s.players) {
     if (p.status === 'dead' || p.respawn > 0) continue
@@ -32,7 +32,11 @@ export function cameraTarget(stage: Stage, s: GameState, fovDeg: number, aspect:
     if (py - h - b.t < EDGE_NEAR) add(px, b.t, px, b.t)
     if (b.bo - py < EDGE_NEAR) add(px, b.bo, px, b.bo)
   }
-  if (!Number.isFinite(x1)) { x1 = -100; x2 = 100; y1 = -100; y2 = 0 } // nothing to frame
+  if (!Number.isFinite(x1)) { // nobody in play: the main platform
+    const pl = stage.platforms[0]
+    if (pl) add(toPx(pl.x1), toPx(pl.y) - 100, toPx(pl.x2), toPx(pl.y))
+    else { x1 = -100; x2 = 100; y1 = -100; y2 = 0 }
+  }
   x1 = Math.max(x1 - PAD, b.l); x2 = Math.min(x2 + PAD, b.r)
   y1 = Math.max(y1 - PAD, b.t); y2 = Math.min(y2 + PAD, b.bo)
   const w = x2 - x1, h = y2 - y1
@@ -55,10 +59,16 @@ export function cameraTarget(stage: Stage, s: GameState, fovDeg: number, aspect:
   return { x: cx, y: -cy, dist, rect: { x1, x2, y1, y2 } }
 }
 
-// Eases a camera target a fraction k of the way toward another (per rendered frame).
-export function easeCamera(cur: CameraTarget, to: CameraTarget, k: number): CameraTarget {
-  const l = (a: number, b: number) => a + (b - a) * k
-  return { x: l(cur.x, to.x), y: l(cur.y, to.y), dist: l(cur.dist, to.dist), rect: to.rect }
+const PAN_RATE = 8 // per second: exponential approach, the same at any frame rate
+const ZOOM_OUT_RATE = 6 // zoom out fast (a launch must stay in frame)
+const ZOOM_IN_RATE = 2 // zoom in slowly (no breathing on every hop)
+
+// Eases a camera target toward another over dt seconds.
+export function easeCamera(cur: CameraTarget, to: CameraTarget, dt: number): CameraTarget {
+  const k = 1 - Math.exp(-PAN_RATE * dt)
+  const kz = 1 - Math.exp(-(to.dist > cur.dist ? ZOOM_OUT_RATE : ZOOM_IN_RATE) * dt)
+  const l = (a: number, b: number, t: number) => a + (b - a) * t
+  return { x: l(cur.x, to.x, k), y: l(cur.y, to.y, k), dist: l(cur.dist, to.dist, kz), rect: to.rect }
 }
 
 // Puts the camera on +z at the target distance, pitched down PITCH_DEG, aimed at the target.

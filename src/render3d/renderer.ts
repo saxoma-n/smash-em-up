@@ -6,7 +6,6 @@ import { cameraTarget, easeCamera, placeCamera, type CameraTarget } from './came
 import { MAX_PIXEL_RATIO, type View3D } from './view'
 
 export const FOV = 28
-const CAMERA_EASE = 0.12
 
 export interface Renderer3D {
   scene: THREE.Scene
@@ -57,13 +56,15 @@ export function createRenderer(canvas: HTMLCanvasElement, stage: Stage = MAIN_ST
   canvas.addEventListener('webglcontextrestored', buildEnv)
   const views: View3D[] = []
   let cam: CameraTarget | null = null
+  let lastT = -1
   let shakeAmt = 0
   const r: Renderer3D = {
     scene, camera, renderer, world, fx, stage, composer: null,
     add(v) { views.push(v) },
     render(s, t) {
       const target = cameraTarget(stage, s, FOV, camera.aspect)
-      cam = cam ? easeCamera(cam, target, CAMERA_EASE) : target
+      cam = cam ? easeCamera(cam, target, Math.min(0.1, Math.max(0, t - lastT))) : target
+      lastT = t
       shakeAmt *= 0.85
       const off = shakeAmt > 0.05 ? { x: Math.sin(t * 91) * shakeAmt, y: Math.cos(t * 77) * shakeAmt } : { x: 0, y: 0 }
       placeCamera(camera, cam, off)

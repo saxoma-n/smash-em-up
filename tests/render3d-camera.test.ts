@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
-import { cameraTarget, placeCamera } from '../src/render3d/camera'
+import { cameraTarget, easeCamera, placeCamera } from '../src/render3d/camera'
 import { toWorld } from '../src/render3d/coords'
 import { resizeView } from '../src/render3d/view'
 import { toFixed, toPx } from '../src/sim/fixed'
@@ -109,4 +109,31 @@ test('the visible area never extends past the blast zone', () => {
     expect(v.y1, `${x},${y} top`).toBeGreaterThanOrEqual(toPx(b.top) - 1)
     expect(v.y2, `${x},${y} bottom`).toBeLessThanOrEqual(toPx(b.bottom) + 1)
   }
+})
+
+// ---- Zoom and easing ----
+function pair(gap: number) {
+  const s = createGame(['ekansh', 'marco'], 3, 1, { training: true })
+  s.players.forEach((p, i) => { p.x = f(i === 0 ? -gap / 2 : gap / 2); p.y = 0; p.grounded = true; p.onPlatform = 0; p.status = 'idle' })
+  return cameraTarget(MAIN_STAGE, s, FOV, 16 / 9)
+}
+
+test('close fighters zoom in, but not past MIN_DIST', () => {
+  const close = pair(30), far = pair(450)
+  expect(close.dist).toBeLessThan(far.dist * 0.8)
+  expect(close.dist).toBeGreaterThanOrEqual(420)
+})
+
+test('easing is frame-rate independent', () => {
+  const a = pair(30), b = pair(450)
+  const two = easeCamera(easeCamera(a, b, 1 / 60), b, 1 / 60), one = easeCamera(a, b, 1 / 30)
+  expect(two.x).toBeCloseTo(one.x, 6)
+  expect(two.dist).toBeCloseTo(one.dist, 6)
+})
+
+test('the camera zooms out faster than it zooms in', () => {
+  const a = pair(30), b = pair(450)
+  const out = (easeCamera(a, b, 0.1).dist - a.dist) / (b.dist - a.dist)
+  const inn = (easeCamera(b, a, 0.1).dist - b.dist) / (a.dist - b.dist)
+  expect(out).toBeGreaterThan(2 * inn)
 })
