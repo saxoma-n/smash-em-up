@@ -28,8 +28,8 @@ function axis(input: FrameInput, neg: number, pos: number, analog: number): numb
   if (n || p) return n === p ? 0 : p ? STICK_MAX : -STICK_MAX
   return analog
 }
-const stickX = (i: FrameInput) => axis(i, BTN.LEFT, BTN.RIGHT, i.sx)
-const stickY = (i: FrameInput) => axis(i, BTN.UP, BTN.DOWN, i.sy) // +y = down
+export const stickX = (i: FrameInput) => axis(i, BTN.LEFT, BTN.RIGHT, i.sx)
+export const stickY = (i: FrameInput) => axis(i, BTN.UP, BTN.DOWN, i.sy) // +y = down
 
 const pressed = (input: FrameInput, prev: FrameInput, btn: number) =>
   (input.buttons & btn) !== 0 && (prev.buttons & btn) === 0

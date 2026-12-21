@@ -3,12 +3,12 @@ import { breakShield } from './defense'
 import { FP, fmul } from './fixed'
 import { dropItem, koItems } from './items'
 import { freeLock } from './locks'
-import { activeHitboxes, CHARGE_MAX, startMove } from './moves'
+import { activeHitboxes, CHARGE_MAX, startMove, stickX, stickY } from './moves'
 import { LAUNCH_MUL } from './physics'
 import { dropHat, hatOf, projectileDef, projectileStats, spawnChild } from './projectiles'
 import type { Stage } from './stage'
 import { cosFP, sinFP } from './trig'
-import { NEUTRAL, type GameState, type PlayerState } from './types'
+import { NEUTRAL, type FrameInput, type GameState, type PlayerState } from './types'
 
 // Combat: hit detection, knockback, hitstun, stocks and match end.
 //
@@ -88,6 +88,21 @@ function overlapCentre(a: number, aw: number, b: number, bw: number): number {
   return (Math.max(a - (aw >> 1), b - (bw >> 1)) + Math.min(a + (aw >> 1), b + (bw >> 1))) >> 1
 }
 
+export const DI_MAX = 15 // degrees a held stick can turn a launch (rules.md "Movement & Knockback")
+const DI_DEADZONE = 24
+
+// Directional influence: the target's stick turns the launch toward it by up to DI_MAX degrees, in
+// proportion to the stick's component perpendicular to the launch (none along it). Returns hb with
+// the turned facing-relative angle.
+export function diAngle(hb: HitStats, facing: 1 | -1, input: FrameInput): HitStats {
+  const sx = stickX(input), sy = -stickY(input) // world y up
+  if (Math.abs(sx) < DI_DEADZONE && Math.abs(sy) < DI_DEADZONE) return hb
+  const wa = worldAngle(hb.angle, facing)
+  const cross = (cosFP(wa) * sy - sinFP(wa) * sx) >> 8
+  const di = Math.max(-DI_MAX, Math.min(DI_MAX, Math.trunc((DI_MAX * cross) / 127)))
+  return di === 0 ? hb : { ...hb, angle: worldAngle((wa + di + 360) % 360, facing) }
+}
+
 // Launch angle with facing applied, 0..359.
 export function worldAngle(angle: number, facing: 1 | -1): number {
   return facing === 1 ? angle : (540 - angle) % 360
@@ -105,7 +120,7 @@ export function worldAngle(angle: number, facing: 1 | -1): number {
 // its owner and out-of-play or invulnerable targets, hits every other target it overlaps this
 // frame, launches along its own facing, and is removed after the hits apply if it hit anything
 // (a shield included), so it can never reach a player behind a shield on a later frame.
-export function resolveHits(state: GameState, defs: Record<string, CharacterDef>): void {
+export function resolveHits(state: GameState, defs: Record<string, CharacterDef>, inputs: readonly FrameInput[] = []): void {
   reflectProjectiles(state, defs)
   const hits: Hit[] = []
   for (const attacker of state.players) {
@@ -245,7 +260,8 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       continue
     }
     const before = target.hitstun
-    launch(target, hb, kb, facing, extra)
+    const stick = inputs[target.id]
+    launch(target, stick ? diAngle(hb, facing, stick) : hb, kb, facing, extra)
     if (broke.has(target.id)) target.hitstun = Math.max(before, target.hitstun)
   }
   if (spent.size > 0) {
