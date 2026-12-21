@@ -28,6 +28,7 @@ const isVent = (h: HitboxDef) => Math.max(h.w, h.h) >= 4 * Math.min(h.w, h.h)
 // Pure: the move effects p shows this frame (ported from the Canvas renderer's moveFx/chargeBall).
 export function moveEffects(p: PlayerState, def: CharacterDef): MoveEffect[] {
   if (p.status === 'dead' || p.respawn > 0) return [] // KO'd: everything vanishes with the fighter
+  if (def.id !== 'ekansh') return [] // laptop vents, code ball and hex reflector are Ekansh's look (fx/prem.ts, fx/marco.ts)
   const out: MoveEffect[] = []
   const fx = (v: number) => p.facing * toPx(v) + 0
   const ball = chargeBallEffect(p, def)
