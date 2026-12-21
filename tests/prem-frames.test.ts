@@ -306,13 +306,34 @@ test('Syntax Error point-blank on shield is -21 (the icon; the pillar puts no sh
 })
 
 // Up special.
-test('Cloud Upload: pulse 1 spikes on 8-10 then launches sideways on 11-20, pulse 2 on 18, all beneath the feet', () => {
-  const hs = [...P.moves.uspecial.hitboxes].sort((a, b) => a.activeFrom - b.activeFrom)
-  expect(hs[0].angle).toBe(270)
-  expect(hs[1].angle).toBeLessThan(45)
-  expect(hs[0].group).toBe(hs[1].group) // one pulse: hits once
-  expect(hs[2].group).not.toBe(hs[0].group)
-  for (const h of hs) expect(px(h.y - h.h / 2)).toBeGreaterThanOrEqual(24) // entirely below the feet
+test('Cloud Upload fires two pulses straight down from his feet: a 7.0% meteor on frame 8, a 5.0% launcher on frame 18', () => {
+  const u = P.moves.uspecial
+  expect(u.hitboxes).toEqual([])
+  const sp = u.spawns!
+  expect(sp.map(s => s.frame + 1)).toEqual([8, 18])
+  const [p1, p2] = sp.map(s => P.projectiles![s.kind])
+  expect([p1.damage, p1.angle]).toEqual([70, 270])
+  expect(p2.damage).toBe(50)
+  expect(p2.angle).toBeLessThan(45)
+  for (const pd of [p1, p2]) { expect(pd.vy).toBeGreaterThan(0); expect(pd.vx).toBe(0) }
+  // In flight: each pulse appears beneath his feet and flies down.
+  const ss = run(air(-400), 30, { 0: btn(BTN.SPECIAL | BTN.UP) })
+  const prem = (i: number) => ss[i].players[0]
+  expect(ss[6].projectiles).toHaveLength(0)
+  expect(ss[7].projectiles).toHaveLength(1)
+  expect(ss[7].projectiles[0].y - (p1.h >> 1)).toBeGreaterThanOrEqual(prem(7).y)
+  expect(ss[17].projectiles.map(pr => pr.kind)).toContain(sp[1].kind) // pulse 2 (pulse 1 lives 10 frames)
+  expect(ss[9].projectiles[0].y).toBeGreaterThan(ss[8].projectiles[0].y)
+})
+
+test('Cloud Upload pulse 1 spikes a foe beneath him', () => {
+  const g = air(-400)
+  const t = g.players[1]
+  t.x = 0; t.y = f(-330); t.grounded = false; t.onPlatform = -1; t.status = 'fall'
+  const ss = run(g, 20, { 0: btn(BTN.SPECIAL | BTN.UP) })
+  const hit = ss.findIndex(s => s.events.some(e => e.kind === 'hit' && e.target === 1))
+  expect(hit).toBeGreaterThan(0)
+  expect(ss[hit].players[1].vy).toBeGreaterThan(0) // sent down
 })
 
 test('Cloud Upload rises, then freefall after frame 42 with 16 frames of landing lag', () => {

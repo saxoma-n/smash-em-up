@@ -89,20 +89,20 @@ On contact with an opponent, shield, or the stage floor, the icon bursts into a 
 
 ### Up Special — Cloud Upload
 
-Fires two downward pulses of green code straight beneath Prem's feet to propel himself upward, angled slightly left or right.
+Fires two fast pulses of green code straight down from Prem's feet. Each pulse is a projectile that flies downward, and each one kicks Prem upward as it leaves.
 
 - **Pulse 1:** Fires on frame 8
   - Damage: 7.0%
-  - Acts as a meteor smash beneath Prem on frames 8–10.
-  - Transitions into a horizontal launcher on frames 11–20.
+  - Meteor smash: sends anyone beneath Prem straight down.
 - **Pulse 2:** Fires on frame 18
   - Damage: 5.0%
   - Launches pursuing foes away.
+- **Pulses:** Each flies straight down at 12 px per frame for 10 frames (about 120 px), then fades.
 - **Total:** 42 frames
 - **Freefall:** Begins after frame 42
 - **Landing lag:** 16 frames
 
-**Coverage:** Strictly directly beneath Prem. Provides no protection overhead or to the sides during recovery.
+**Coverage:** Strictly beneath Prem, reaching well below him. Provides no protection overhead or to the sides during recovery.
 
 ### Down Special — Context Drain
 

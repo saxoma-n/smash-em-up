@@ -1,7 +1,7 @@
 import { EKANSH } from './ekansh'
 import { PREM } from './prem'
 import { MARCO } from './marco'
-import type { CharacterDef } from './types'
+import { spawnsOf, type CharacterDef } from './types'
 
 export type { CharStats, CharacterDef, HitboxDef, HitStats, MotionKey, MoveDef, ProjectileDef } from './types'
 
@@ -24,8 +24,10 @@ export function validateCharacters(chars: Record<string, CharacterDef>): void {
         ...(m.chargeSpecial?.stages ?? []).map(st => ['chargeSpecial.stages fireMove', st.fireMove] as [string, string]),
       ]
       for (const [field, id] of named) if (id !== undefined && !c.moves[id]) throw new Error(`character ${key}: move ${moveId} ${field} names missing move ${id}`)
-      if (m.spawn && !(Number.isInteger(m.spawn.kind) && m.spawn.kind >= 0 && m.spawn.kind < (c.projectiles?.length ?? 0))) {
-        throw new Error(`character ${key}: move ${moveId} spawn.kind ${m.spawn.kind} does not index projectiles`)
+      for (const sp of spawnsOf(m)) {
+        if (!(Number.isInteger(sp.kind) && sp.kind >= 0 && sp.kind < (c.projectiles?.length ?? 0))) {
+          throw new Error(`character ${key}: move ${moveId} spawn.kind ${sp.kind} does not index projectiles`)
+        }
       }
       m.motion?.forEach((k, i) => {
         if (!(Number.isInteger(k.frame) && k.frame >= 0)) throw new Error(`character ${key}: move ${moveId} motion frame must be a non-negative integer, got ${k.frame}`)

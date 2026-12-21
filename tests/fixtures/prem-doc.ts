@@ -17,7 +17,7 @@
 //  - nspecialToken/Paragraph/Orb/Beam: fire-move totals only; charge windows and the 20-frame entry are not part of the fire move. No adv given.
 //  - sspecial: icon launches on frame 17, total 63, adv -21. Pillar (10 x 1.5% every 5 frames + 4.0% final, ~90 frames) has no
 //    start frame (it starts on contact); hits [] .
-//  - uspecial: pulse 1 meteor 8-10 and launcher 11-20 both 7.0% (doc gives one damage for the pulse; listed as two hits).
+//  - uspecial: no hitboxes: two downward pulse projectiles (checked in prem-frames.test.ts).
 //    Pulse 2 "fires on frame 18" with no end frame: listed 18-18. adv not given.
 //  - dspecial: active 15-18, total 59; the five drain ticks (2.8-4.2% each) have no frame numbers; hits [] . adv not given.
 // Task 4 rulings (edits to the transcription above):
@@ -66,8 +66,6 @@ export const PREM_DOC: Record<string, DocMove> = {
   nspecialOrb: { total: 46, hits: [] },
   nspecialBeam: { total: 54, hits: [] },
   sspecial: { total: 63, adv: -21, hits: [] },
-  uspecial: { total: 42, landingLag: 16, hits: [
-    { from: 8, to: 10, damage: 70 }, { from: 11, to: 20, damage: 70 }, { from: 18, to: 18, damage: 50 },
-  ] },
+  uspecial: { total: 42, landingLag: 16, hits: [] }, // two downward pulse projectiles (prem-frames: Cloud Upload)
   dspecial: { total: 59, hits: [] },
 }

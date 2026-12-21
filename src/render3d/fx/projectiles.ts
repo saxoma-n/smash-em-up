@@ -74,7 +74,7 @@ export function createProjectiles(r: { fx: THREE.Group }, ledger: FxLedger): Vie
           }
         }
         if (isArrow) { sl.arrows.scale.set(dir * sw * 0.55, sh * 0.6, sh * 0.6) }
-        if (sl.orb.visible) { sl.orb.material = orbMat(def.color); sl.orb.scale.setScalar(sw) }
+        if (sl.orb.visible) { sl.orb.material = orbMat(pd.color ?? def.color); sl.orb.scale.setScalar(sw) }
         if (pr.reflected > 0) { sl.hex.scale.setScalar(Math.max(sw, sh)); sl.hex.rotation.set(0, t * 4, t * 2) }
       })
       for (let i = s.projectiles.length; i < slots.length; i++) slots[i].g.visible = false

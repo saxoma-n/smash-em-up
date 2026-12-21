@@ -1,4 +1,4 @@
-import type { CharacterDef, HitStats, ProjectileDef } from '../characters/types'
+import { spawnsOf, type CharacterDef, type HitStats, type ProjectileDef } from '../characters/types'
 import { fmul, FP } from './fixed'
 import type { Stage } from './stage'
 import { ITEM_TABLET, TABLET_PROJECTILE } from './items'
@@ -54,8 +54,9 @@ export function spawnProjectiles(state: GameState, defs: Record<string, Characte
   for (const p of state.players) {
     if (p.status !== 'attack' || p.moveId === null || p.respawn > 0 || frozen[p.id]) continue
     const def = defs[p.charId]
-    const sp = def.moves[p.moveId]?.spawn
-    if (!sp || p.statusFrame !== sp.frame || state.projectiles.length >= MAX_PROJECTILES) continue
+    const m = def.moves[p.moveId]
+    const sp = m && spawnsOf(m).find(s => s.frame === p.statusFrame)
+    if (!sp || state.projectiles.length >= MAX_PROJECTILES) continue
     const pd = def.projectiles![sp.kind]
     // A stored-charge fire move spends the charge: power = storedCharge / max.
     const cs = def.moves.nspecial?.chargeSpecial

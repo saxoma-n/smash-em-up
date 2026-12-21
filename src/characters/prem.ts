@@ -4,7 +4,7 @@ import { advStun, dhb, docMove } from './build'
 import type { CharacterDef, MoveDef } from './types'
 
 const f = toFixed
-const TOKEN = 0, PARAGRAPH = 1, ORB = 2, TRAP = 3, BEAM = 4, ICON = 5, PILLAR = 6 // projectiles[] indices
+const TOKEN = 0, PARAGRAPH = 1, ORB = 2, TRAP = 3, BEAM = 4, ICON = 5, PILLAR = 6, PULSE1 = 7, PULSE2 = 8 // projectiles[] indices
 
 // Energized aerial: costs 15 tokens and turns into its plastic version in token cooldown.
 const energized = (fallback: string, m: MoveDef): MoveDef => ({ ...m, energy: { cost: 15, fallback } })
@@ -168,14 +168,12 @@ export const PREM: CharacterDef = {
     // Side Special, Syntax Error: the warning icon flies diagonally down, landing ~2 character lengths ahead.
     sspecial: { ...docMove(63, 17, 17), hitboxes: [], energy: { cost: 20 }, spawn: { frame: 16, kind: ICON, x: f(16), y: f(-10) } },
     // Up Special, Cloud Upload: two code pulses straight under his feet push him up (slight drift), then freefall.
+    // Two pulses of code fired straight down from his feet (doc frames 8 and 18), each kicking him upward.
     uspecial: {
       ...docMove(42, 8, 20), energy: { cost: 20 }, movable: true, freefall: true, landingLag: 16, freefallLandingLag: 16,
       motion: [{ frame: 7, vy: f(-7.5) }, { frame: 17, vy: f(-6.5) }, { frame: 24 }],
-      hitboxes: [
-        dhb(0, 38, 26, 28, 7.0, 3, 4, 270, 14, 8, 10, 0), // meteor beneath him
-        dhb(0, 40, 30, 30, 7.0, 3.5, 5, 25, 14, 11, 20, 0), // the same pulse, now a horizontal launcher
-        dhb(0, 40, 30, 30, 5.0, 4, 5, 25, 14, 18, 18, 1), // pulse 2 launches pursuers away
-      ],
+      hitboxes: [],
+      spawns: [{ frame: 7, kind: PULSE1, x: 0, y: f(38) }, { frame: 17, kind: PULSE2, x: 0, y: f(40) }],
     },
     // Down Special, Context Drain: a dark prompt box one character length in front at chest height
     // (doc frames 15-18) locks the first opponent it touches and starts dspecialDrain.
@@ -212,5 +210,9 @@ export const PREM: CharacterDef = {
       move: 'sspecial', w: f(28), h: f(120), vx: 0, vy: 0, gravity: 0, life: 51, damage: 15, baseKb: 0, kbGrowth: 0, angle: 0, hitstun: 8, pull: true, shieldstun: 0,
       pierce: true, rehit: 5, finalHit: { at: 50, damage: 40, baseKb: f(4), kbGrowth: f(5.5), angle: 80, hitstun: 20, shieldstun: 0 },
     },
+    // PULSE1 / PULSE2 (Cloud Upload): green code fired straight down from his feet; a 7.0% meteor, then a
+    // 5.0% launcher that knocks pursuers away.
+    { move: 'uspecial', w: f(26), h: f(28), vx: 0, vy: f(12), gravity: 0, life: 10, damage: 70, baseKb: f(3), kbGrowth: f(4), angle: 270, hitstun: 14, color: '#3dff7a' },
+    { move: 'uspecial', w: f(30), h: f(30), vx: 0, vy: f(12), gravity: 0, life: 10, damage: 50, baseKb: f(4), kbGrowth: f(5), angle: 25, hitstun: 14, color: '#3dff7a' },
   ],
 }

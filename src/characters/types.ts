@@ -56,6 +56,11 @@ export interface HitboxDef {
 // Hit stats shared by hitboxes and projectiles (what knockback and hitstun read).
 export type HitStats = Pick<HitboxDef, 'damage' | 'baseKb' | 'kbGrowth' | 'angle' | 'hitstun' | 'shieldstun' | 'pull' | 'hitlag'>
 
+export interface Spawn { frame: number; kind: number; x: number; y: number }
+
+// Every spawn of a move (spawn, then spawns).
+export const spawnsOf = (m: MoveDef): Spawn[] => [...(m.spawn ? [m.spawn] : []), ...(m.spawns ?? [])]
+
 // One projectile type. Sizes, speeds and gravity are fixed-point; vx is facing right (mirrored by
 // facing at spawn); gravity is added to vy each frame; life is in frames.
 export interface ProjectileDef extends HitStats {
@@ -79,6 +84,7 @@ export interface ProjectileDef extends HitStats {
   // Flies outFrames, then accelerates back to its owner (returnHit stats); the owner catches it by
   // touch (catchLag frames of landing lag). The owner's hatOff tracks it (sim/projectiles.ts).
   boomerang?: { outFrames: number; accel: number; returnHit: HitStats; catchLag: number }
+  color?: string // render only: the generic orb's colour (default: the character's)
   sustain?: true // life does not count down while the owner's move is held on its hold frame
 }
 
@@ -121,7 +127,8 @@ export interface MoveDef {
   freefallLandingLag?: number // landing lag out of that freefall (default 0)
   movable?: boolean // aerials: air drift still allowed while the move runs
   // Fires projectiles[kind] on statusFrame === frame from the body centre + (x, y) (facing right).
-  spawn?: { frame: number; kind: number; x: number; y: number }
+  spawn?: Spawn
+  spawns?: Spawn[] // several shots from one move, each on its own frame (as spawn)
   motion?: MotionKey[] // frames strictly ascending
   onLand?: string // landing mid-move switches to this move (instead of landingLag)
   // Smashes: while the input that started the move is held, the move pauses at this statusFrame
