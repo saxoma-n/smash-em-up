@@ -27,12 +27,12 @@ export const softDisc = (size = 64) => dataTex(size, (x, y) => {
   return [1, 1, 1, a]
 })
 
-// Lines of green "code" on black: dashes of glyph blocks of random length per row. Repeats in both axes.
-export const codeLines = (size = 64) => dataTex(size, (x, y) => {
+// Lines of green (or `rgb`) "code" on black: dashes of glyph blocks of random length per row. Repeats in both axes.
+export const codeLines = (size = 64, rgb: [number, number, number] = [0.25, 1, 0.45]) => dataTex(size, (x, y) => {
   const row = Math.floor(y / 4), inRow = y % 4 < 2
   const indent = Math.floor(hash(row) * 4) * 4, len = 12 + Math.floor(hash(row + 50) * 40)
   const glyph = x >= indent && x < indent + len && hash(row * 64 + Math.floor(x / 3)) > 0.2 && x % 3 !== 2
-  return glyph && inRow ? [0.25, 1, 0.45, 1] : [0, 0, 0, 1]
+  return glyph && inRow ? [...rgb, 1] : [0, 0, 0, 1]
 })
 
 // Hexagon cell edges (white, alpha on the edges only), for reflector barriers.

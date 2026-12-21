@@ -5,6 +5,9 @@ import { CHARACTERS } from '../src/characters'
 import { FxLedger } from '../src/render3d/fx/ledger'
 import { predictKO } from '../src/render3d/fx/launch'
 import { moveEffects } from '../src/render3d/fx/moves'
+import { buriedEffect, marcoEffects } from '../src/render3d/fx/marco'
+import { premEffects } from '../src/render3d/fx/prem'
+import { projectileLook } from '../src/render3d/fx/projectiles'
 import { sparkSpec } from '../src/render3d/fx/sparks'
 import { toFixed, toPx } from '../src/sim/fixed'
 import { projectileStats } from '../src/sim/projectiles'
@@ -161,4 +164,133 @@ test('the shield does not use transmission (it would re-render the scene every f
   fx.traverse(o => { const m = (o as THREE.Mesh).material; if (m) mats.push(...(Array.isArray(m) ? m : [m])) })
   expect(mats.length).toBeGreaterThan(0)
   for (const m of mats) expect((m as THREE.MeshPhysicalMaterial).transmission ?? 0).toBe(0)
+})
+
+// Prem and Marco (Task 7): effects are drawn from move data and state, never hitbox outlines.
+const P = CHARACTERS.prem, M = CHARACTERS.marco
+function fighter(charId: 'prem' | 'marco', moveId: string | null, statusFrame = 0, facing: 1 | -1 = 1) {
+  const s = createGame([charId, charId === 'prem' ? 'marco' : 'prem'], 1, 1)
+  const p = s.players[0]
+  p.x = 0; p.y = 0; p.facing = facing; p.statusFrame = statusFrame
+  if (moveId) { p.status = 'attack'; p.moveId = moveId }
+  return { s, p }
+}
+
+test('the Ekansh effects (vents, code ball, hex reflector) never show on Prem or Marco', () => {
+  for (const [c, id, fr] of [['prem', 'dsmash', 18], ['prem', 'nspecial', 10], ['marco', 'dsmash', 23], ['marco', 'dspecial', 10]] as const) {
+    const { p } = fighter(c, id, fr)
+    p.storedCharge = 60
+    expect(moveEffects(p, CHARACTERS[c])).toEqual([])
+  }
+})
+
+test('Prem: an energized stylus swing gives an electric slash over the live hit; plastic swings do not', () => {
+  const { s, p } = fighter('prem', 'fsmash', 15)
+  const e = premEffects(p, P, s)
+  expect(e).toEqual([expect.objectContaining({ kind: 'slash', x: 50, y: 6, w: 80, h: 30, alpha: 1 })])
+  const left = fighter('prem', 'fsmash', 15, -1)
+  expect(premEffects(left.p, P, left.s)[0].x).toBe(-50)
+  p.statusFrame = 19 // two frames after the late hit: fading
+  expect(premEffects(p, P, s)[0].alpha).toBeLessThan(1)
+  p.statusFrame = 30
+  expect(premEffects(p, P, s)).toEqual([])
+  for (const id of ['fsmashPlastic', 'fair', 'ftilt']) {
+    const pl = fighter('prem', id, 16)
+    expect(premEffects(pl.p, P, pl.s)).toEqual([])
+  }
+  const air = fighter('prem', 'fairE', 11)
+  expect(premEffects(air.p, P, air.s).map(x => x.kind)).toEqual(['slash'])
+  air.p.tokenCooldown = 300 // in cooldown nothing is energized
+  expect(premEffects(air.p, P, air.s)).toEqual([])
+})
+
+test('Prem: up special code pulses burst on each pulse start, a fizzle shows when the cooldown starts', () => {
+  const { s, p } = fighter('prem', 'uspecial', 7)
+  expect(premEffects(p, P, s)).toEqual([expect.objectContaining({ kind: 'pulse', power: 1, y: -38 })])
+  p.statusFrame = 8
+  expect(premEffects(p, P, s)[0].power).toBe(0)
+  p.statusFrame = 10 // the same pulse turns into a launcher: no new burst
+  expect(premEffects(p, P, s)[0].power).toBe(0)
+  p.statusFrame = 17
+  expect(premEffects(p, P, s).some(x => x.kind === 'pulse' && x.power === 1)).toBe(true)
+  p.statusFrame = 21
+  expect(premEffects(p, P, s)).toEqual([])
+  const idle = fighter('prem', null)
+  idle.p.tokenCooldown = 660
+  expect(premEffects(idle.p, P, idle.s)).toEqual([expect.objectContaining({ kind: 'fizzle', alpha: 1 })])
+  idle.p.tokenCooldown = 600
+  expect(premEffects(idle.p, P, idle.s)).toEqual([])
+})
+
+test('Prem: the drain shows a prompt box over the lock window and tendrils to the held foe', () => {
+  const { s, p } = fighter('prem', 'dspecial', 14)
+  expect(premEffects(p, P, s)).toEqual([expect.objectContaining({ kind: 'promptBox', x: 33, y: 8, w: 36, h: 20, alpha: 1 })])
+  p.statusFrame = 2
+  expect(premEffects(p, P, s)).toEqual([])
+  p.moveId = 'dspecialDrain'; p.statusFrame = 5; p.holding = 1
+  const v = s.players[1]
+  v.x = f(30); v.y = 0; v.status = 'held'; v.heldBy = 0
+  const d = premEffects(p, P, s)
+  // tx/ty: the held foe's body centre from Prem's (Marco is taller: his centre sits 4 px higher)
+  expect(d).toEqual([expect.objectContaining({ kind: 'drain', tx: 30, ty: 4 })])
+})
+
+test('Prem: the Prompt Generation charge shows its stage; the stage follows the stored charge', () => {
+  const { s, p } = fighter('prem', 'nspecial', 10)
+  for (const [charge, stage] of [[1, 0], [50, 1], [100, 2], [140, 3]]) {
+    p.storedCharge = charge
+    expect(premEffects(p, P, s)).toEqual([expect.objectContaining({ kind: 'promptCharge', power: stage, w: charge / 140, alpha: 1 })])
+  }
+  p.statusFrame = 5
+  p.storedCharge = 0
+  expect(premEffects(p, P, s)).toEqual([])
+  p.status = 'idle'; p.moveId = null; p.storedCharge = 100 // stored: dimmer, while free
+  expect(premEffects(p, P, s)[0]).toMatchObject({ kind: 'promptCharge', power: 2 })
+  expect(premEffects(p, P, s)[0].alpha).toBeLessThan(1)
+  p.respawn = 60
+  expect(premEffects(p, P, s)).toEqual([])
+})
+
+test('Marco: vortex while sucking, rotor while rising, belly-flop shockwaves on the floor', () => {
+  const { p } = fighter('marco', 'nspecial', 50)
+  expect(marcoEffects(p, M)).toEqual([expect.objectContaining({ kind: 'vortex', x: 60, y: 4, w: 100 })])
+  p.statusFrame = 30
+  expect(marcoEffects(p, M)).toEqual([])
+  p.moveId = 'uspecial'; p.statusFrame = 40
+  expect(marcoEffects(p, M).map(e => e.kind)).toContain('rotor')
+  p.moveId = 'dsmash'; p.statusFrame = 22
+  const waves = marcoEffects(p, M).filter(e => e.kind === 'shockwave')
+  expect(waves.filter(e => e.power === 1).map(e => e.x).sort((a, b) => a - b)).toEqual([-58, 58])
+  for (const w of waves) expect(w.y).toBe(-28) // on the floor under his feet
+  p.moveId = 'jab'; p.statusFrame = 4
+  expect(marcoEffects(p, M)).toEqual([])
+})
+
+test('Marco: armor sheen only inside an armor window with armor left; dizzy while broken and stunned', () => {
+  const { p } = fighter('marco', 'ftilt', 6)
+  p.armorHp = 200
+  expect(marcoEffects(p, M).map(e => e.kind)).toEqual(['sheen'])
+  p.armorHp = 0
+  expect(marcoEffects(p, M)).toEqual([])
+  p.armorHp = 200; p.statusFrame = 20
+  expect(marcoEffects(p, M)).toEqual([])
+  p.status = 'hitstun'; p.moveId = null; p.armorHp = 0; p.hitstun = 100
+  expect(marcoEffects(p, M).map(e => e.kind)).toEqual(['dizzy'])
+  p.hitstun = 0
+  expect(marcoEffects(p, M)).toEqual([])
+})
+
+test('a buried fighter gets a mound at its feet', () => {
+  const { p } = fighter('prem', null)
+  expect(buriedEffect(p, P)).toBeNull()
+  p.status = 'buried'; p.buried = 30
+  expect(buriedEffect(p, P)).toMatchObject({ y: -24, w: 30 })
+})
+
+test('projectileLook names each Prem and Marco shot and the thrown tablet', () => {
+  expect(P.projectiles!.map((_, k) => projectileLook(P, k))).toEqual(['token', 'paragraph', 'dataOrb', 'trap', 'beam', 'icon', 'pillar'])
+  expect(M.projectiles!.map((_, k) => projectileLook(M, k))).toEqual(['meatball', 'hat'])
+  expect(projectileLook(M, -1)).toBe('tablet')
+  expect(projectileLook(E, E.moves.nspecialFire.spawn!.kind)).toBe('codeBall')
+  expect(projectileLook(E, E.moves.fair.spawn!.kind)).toBe('arrow')
 })
