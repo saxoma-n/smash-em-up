@@ -4,7 +4,7 @@ import { FP, fmul } from './fixed'
 import { dropItem } from './items'
 import { startMove } from './moves'
 import { horizontal, STICK_DOWN } from './physics'
-import { projectileDef, projectileStats } from './projectiles'
+import { dropHat, projectileDef, projectileStats } from './projectiles'
 import { cosFP, sinFP } from './trig'
 import { BTN, NEUTRAL, type FrameInput, type GameState, type PlayerState } from './types'
 
@@ -31,6 +31,15 @@ function lockFor(def: CharacterDef, moveId: string): MoveDef['lock'] {
 function stickDir(input: FrameInput, facing: 1 | -1): number {
   return isUp(input) ? 85 : horizontal(input) === -facing ? 150 : 30
 }
+
+// A captured projectile is re-fired along the stick: straight forward 0, up 90, back 180 (the doc:
+// "straight forward by default").
+function projectileDir(input: FrameInput, facing: 1 | -1): number {
+  return isUp(input) ? 90 : horizontal(input) === -facing ? 180 : 0
+}
+
+const OWN_CAPTURE_AGE = 30 // the holder's own projectile is capturable only once it is this old, so a held
+// vacuum never re-catches the meatball the same move just fired
 
 // Unlinks p from whoever it holds and whoever holds it. A freed victim falls from where it is, unlaunched.
 export function freeLock(s: GameState, p: PlayerState): void {
@@ -96,10 +105,12 @@ export function updateLocks(s: GameState, inputs: readonly FrameInput[], frozen:
     if (lock.captureProjectiles) {
       const r = def.moves[lock.onCatch]?.release
       for (const pr of s.projectiles) {
-        if (pr.owner === h.id && pr.reflected > 0) continue // own projectiles (Marco's meatball) are captured once
-        const ps = projectileStats(projectileDef(s, pr, defs), pr)
+        if (pr.owner === h.id && (pr.reflected > 0 || pr.age <= OWN_CAPTURE_AGE)) continue // own projectiles (Marco's meatball): once, and not the one just fired
+        const pdef = projectileDef(s, pr, defs)
+        const ps = projectileStats(pdef, pr)
         if (!overlaps(bx, by, lock.w, lock.h, pr.x, pr.y, ps.w, ps.h)) continue
-        const angle = r ? (r.dirByStick ? stickDir(inputs[h.id], h.facing) : r.angle) : 0
+        if (pdef.boomerang) { dropHat(s, pr); continue } // a hat sucked off course is knocked to the floor
+        const angle = r?.dirByStick ? projectileDir(inputs[h.id], h.facing) : 0
         const speed = Math.max(Math.abs(pr.vx), Math.abs(pr.vy))
         s.events.push({ kind: 'reflect', x: pr.x, y: pr.y, attacker: h.id, target: pr.owner, damage: 0, angle: 0 })
         pr.owner = h.id

@@ -22,7 +22,7 @@ const PROJ: ProjectileDef[] = [
 ]
 const PJ: CharacterDef = synthChar('pj', {
   sspecial: empty({ startup: 1, needsHat: true, spawn: { frame: 1, kind: HAT, x: f(20), y: 0 } }),
-  beamMove: empty({ startup: 5, endlag: 5, hold: { frame: 5, button: BTN.SPECIAL } }),
+  beamMove: empty({ startup: 5, endlag: 5, hold: { frame: 5, button: BTN.SPECIAL }, spawn: { frame: 0, kind: BEAM, x: 0, y: 0 } }), // sustain needs the move that fires it
   jab: { startup: 0, active: 1, endlag: 5, hitboxes: [hb(20, 0, 40, 40, 5, 3, 4, 45, 10, 0, 0)] },
 }, { projectiles: PROJ })
 const DEFS = defsWith(PJ)
