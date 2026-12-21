@@ -17,11 +17,11 @@ export const MARCO: CharacterDef = {
   name: 'Marco',
   color: '#d9483b',
   stats: {
-    runSpeed: 448, // 1.75 px/f
-    airSpeed: 256,
-    airAccel: 18,
-    groundAccel: 48,
-    friction: 56,
+    runSpeed: 845, // 3.3 px/f: the slowest runner
+    airSpeed: 461, // 1.8 px/f
+    airAccel: 58,
+    groundAccel: 205,
+    friction: 112,
     gravity: 230, // heavy: falls hard
     fallSpeed: 3584,
     jumpVel: 3500,

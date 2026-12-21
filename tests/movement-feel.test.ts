@@ -5,6 +5,7 @@ import { applyJumpsquat, applyMovement, FAST_FALL, JUMPSQUAT } from '../src/sim/
 import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { BTN, NEUTRAL, type FrameInput, type PlayerState } from '../src/sim/types'
+import { onGround, runFrames } from './helpers/duel'
 
 const def = CHARACTERS.tester
 const st = def.stats
@@ -72,4 +73,24 @@ test('turnaround is faster than accelerating from a standstill', () => {
   let n = 0
   while (p.vx !== -st.runSpeed && n < 200) { move(p, LEFT); n++ }
   expect(n).toBeLessThan(Math.ceil((2 * st.runSpeed) / st.groundAccel))
+})
+
+// ---- Cast speeds (rules.md "Movement & Knockback": the main stage in under 3 s) ----
+function crossFrames(id: string): number {
+  const g = onGround(CHARACTERS, [id, 'tester'], [-290, 0])
+  g.players[1].respawn = 999 // out of the way
+  const ss = runFrames(g, CHARACTERS, 400, i => (i === 0 ? { buttons: BTN.RIGHT, sx: 127, sy: 0 } : NEUTRAL))
+  return ss.findIndex(s => s.players[0].x >= f(290))
+}
+
+test('every fighter crosses the main stage in under 3 s', () => {
+  for (const id of ['ekansh', 'marco', 'prem']) {
+    const n = crossFrames(id)
+    expect(n, id).toBeGreaterThan(0)
+    expect(n, id).toBeLessThan(180)
+  }
+})
+
+test('Ekansh stays slower than Prem', () => {
+  expect(crossFrames('ekansh')).toBeGreaterThan(crossFrames('prem'))
 })

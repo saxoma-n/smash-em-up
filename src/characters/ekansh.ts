@@ -16,11 +16,11 @@ export const EKANSH: CharacterDef = {
   name: 'Ekansh',
   color: '#7a5cff',
   stats: {
-    runSpeed: 448, // 1.75 px/f: sluggish
-    airSpeed: 288,
-    airAccel: 22,
-    groundAccel: 56, // 8 frames to full run
-    friction: 46,
+    runSpeed: 870, // 3.4 px/f: sluggish, second slowest after Marco
+    airSpeed: 512, // 2.0 px/f
+    airAccel: 64, // full drift in 8 frames
+    groundAccel: 218, // full run in 4 frames
+    friction: 96,
     gravity: 168, // floaty
     fallSpeed: 2688, // 10.5 px/f
     jumpVel: 3456,

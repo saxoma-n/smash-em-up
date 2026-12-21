@@ -25,11 +25,11 @@ export const PREM: CharacterDef = {
   name: 'Prem',
   color: '#c96a3f',
   stats: {
-    runSpeed: 544, // 2.125 px/f
-    airSpeed: 320,
-    airAccel: 26,
-    groundAccel: 68, // 8 frames to full run
-    friction: 50,
+    runSpeed: 1075, // 4.2 px/f
+    airSpeed: 614, // 2.4 px/f
+    airAccel: 77,
+    groundAccel: 269, // full run in 4 frames
+    friction: 100,
     gravity: 180,
     fallSpeed: 2944, // 11.5 px/f
     jumpVel: 3616,
