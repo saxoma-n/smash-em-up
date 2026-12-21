@@ -218,7 +218,8 @@ test('down tilt: the outer impact buries a grounded foe long enough for a guaran
   const ut = ss.findIndex(s => s.events.some(e => e.kind === 'hit' && e.target === 1 && (e.damage === 125 || e.damage === 85)))
   expect(ut).toBeGreaterThan(buried)
   expect(ss.slice(buried, ut).every(s => s.players[1].status === 'buried')).toBe(true)
-  const free = ss.findIndex((s, i) => i > buried && s.players[0].status !== 'attack') // Marco's first actionable frame
+  // Marco's first actionable frame: the buffered up tilt starts on it.
+  const free = ss.findIndex((s, i) => i > buried && s.players[0].moveId === 'utilt')
   expect(ss[free].players[1].buried).toBeGreaterThanOrEqual(M.moves.utilt.startup + 10)
 })
 

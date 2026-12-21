@@ -90,7 +90,8 @@ export function applyJumpsquat(p: PlayerState, def: CharacterDef, input: FrameIn
 
 // Advances one frame of movement for a player. Mutates p (step calls this on a cloned state).
 // Order: horizontal control, jump/drop, gravity, integrate, ground/landing resolution.
-export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef, stage: Stage): void {
+// bufferedJump: a JUMP press from step's input buffer counts as pressed this frame.
+export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef, stage: Stage, bufferedJump = false): void {
   if (p.status === 'ledge') return // hanging: defense.ts owns position and velocity
   const st = def.stats
   // Shielding and dodging players do not run, turn, jump or drop (they still slide to a stop).
@@ -124,7 +125,7 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   if (key?.vx !== undefined) p.vx = p.facing * key.vx + 0
 
   // Jump (rising edge only) and drop-through (DOWN rising edge on a soft platform).
-  const jumpPressed = (input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0
+  const jumpPressed = bufferedJump || ((input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0)
   const downPressed = isDown(input) && !isDown(prev)
   if ((canJump || oosJump) && jumpPressed && p.jumpsLeft > 0 && p.grounded) {
     p.status = 'jumpsquat' // applyJumpsquat launches it JUMPSQUAT frames later

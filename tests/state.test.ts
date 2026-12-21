@@ -42,7 +42,7 @@ test('checksum output is pinned (guards against accidental hash changes)', () =>
   // re-pinned when armorDmg left the hash and tokens, tokenCooldown, armorHp, armorWait, hatOff, heldBy,
   // holding, buried, item (players), hits (projectiles) and items (game) joined it
   const g = createGame(['tester','tester','tester'], 3, 42); g.players.forEach(p => { p.shield = 0 }); g.players[1].moveId = 'jab'; g.players[2].hitIds.push(0, 3); g.players[0].vx = -1234; g.winner = -1
-  expect(checksum(g)).toBe(58676143) // re-pinned when holdFrames joined the hash
+  expect(checksum(g)).toBe(781389107) // re-pinned when the input buffer (bufIn/bufPrev/bufAge) joined the hash
 })
 test('changing any player field changes the checksum', () => {
   const g = createGame(['tester','tester'], 3, 1); const base = checksum(g)

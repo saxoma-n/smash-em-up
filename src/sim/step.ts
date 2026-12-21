@@ -8,7 +8,13 @@ import { applyJumpsquat, applyLag, applyMovement } from './physics'
 import { spawnProjectiles, stepProjectiles } from './projectiles'
 import { MAIN_STAGE, type Stage } from './stage'
 import { cloneState } from './state'
-import type { FrameInput, GameState } from './types'
+import { BTN, type FrameInput, type GameState, type PlayerState } from './types'
+
+// Input buffer: a press of one of BUFFERED that starts nothing is kept for BUFFER unfrozen frames
+// and replayed (with the input of the frame before it) once the player can act.
+export const BUFFER = 6
+const BUFFERED = BTN.ATTACK | BTN.SPECIAL | BTN.JUMP | BTN.C_LEFT | BTN.C_RIGHT | BTN.C_UP | BTN.C_DOWN
+const clearBuffer = (p: PlayerState) => { p.bufIn = null; p.bufPrev = null; p.bufAge = 0 }
 
 // Advances the match by one frame. Pure: returns a new state and never mutates its arguments.
 // inputs[i] / prevInputs[i] are player i's input this frame and last frame (edges are read from
@@ -41,12 +47,17 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     const def = defs[p.charId]
     tickResources(p, def)
     if (p.respawn > 0) continue
+    const fresh = (inputs[i].buttons & ~prevInputs[i].buttons & BUFFERED) !== 0
+    if (fresh) { p.bufIn = inputs[i]; p.bufPrev = prevInputs[i]; p.bufAge = 0 }
     // Hitlag: frozen in place (no defense, move, movement or timers); hitboxes stay live in resolveHits.
     if (p.hitlag > 0) { p.hitlag--; frozen[i] = true; continue }
     if (p.status === 'held' || p.status === 'buried') continue // locks.ts places the held; tickTimers unburies
     const chargeBefore = p.storedCharge
     const input = inputs[i]
     const prev = prevInputs[i]
+    if (p.bufIn && !fresh && ++p.bufAge > BUFFER) clearBuffer(p)
+    const replay = p.bufIn !== null && !fresh // a buffered press may be replayed this frame
+    const status0 = p.status, move0 = p.moveId
     applyDefense(p, input, prev, def, stage, s.players)
     applyJumpsquat(p, def, input)
     applyLag(p)
@@ -54,9 +65,17 @@ export function step(state: GameState, inputs: readonly FrameInput[], prevInputs
     if (p.status === 'attack') advanceMove(p, def, input, prev)
     const chained = chainMove(p, input, prev, def)
     if (chained !== null) startMove(p, chained, input, def)
-    const id = itemAction(s, p, input, prev, defs) ? null : selectMove(p, input, prev, def)
-    if (id !== null) startMove(p, id, input, def)
-    applyMovement(p, input, prev, def, stage)
+    const itemUsed = itemAction(s, p, input, prev, defs)
+    if (itemUsed) clearBuffer(p) // a pickup or throw spent the press
+    let id = itemUsed ? null : selectMove(p, input, prev, def)
+    let moveIn = input
+    if (id === null && replay && !itemUsed && p.bufIn) { id = selectMove(p, p.bufIn!, p.bufPrev!, def); moveIn = p.bufIn! }
+    if (id !== null) { startMove(p, id, moveIn, def); clearBuffer(p) }
+    const jumps = p.jumpsLeft, squat = p.status === 'jumpsquat'
+    applyMovement(p, input, prev, def, stage, replay && p.bufIn !== null && (p.bufIn.buttons & BTN.JUMP) !== 0)
+    // The press was spent: on a jump, or (fresh) on anything that changed the status or move this frame
+    // (a chain, an item throw, a stored special's fire), so it is never replayed.
+    if (p.jumpsLeft < jumps || (!squat && p.status === 'jumpsquat') || (fresh && (p.status !== status0 || p.moveId !== move0))) clearBuffer(p)
     const max = def.moves.nspecial?.chargeSpecial?.max
     if (max !== undefined && chargeBefore < max && p.storedCharge >= max) {
       s.events.push({ kind: 'chargeFull', x: p.x, y: p.y, attacker: p.id, target: p.id, damage: 0, angle: 0 })

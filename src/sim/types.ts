@@ -55,6 +55,11 @@ export interface PlayerState {
   buried: number // frames left planted (status 'buried')
   item: number // index into GameState.items of the item held, -1 if none
   holdFrames: number // frames the current move has been held (MoveDef.hold / loop); reset by startMove
+  // Input buffer (step.ts BUFFER): the last unspent ATTACK/SPECIAL/JUMP/C press, the input of the frame
+  // before it (so a replay reads tilts and flicks as they were) and its age in unfrozen frames.
+  bufIn: FrameInput | null
+  bufPrev: FrameInput | null
+  bufAge: number
 }
 
 // A projectile in flight. x/y is the box centre (fixed-point); kind indexes CharacterDef.projectiles

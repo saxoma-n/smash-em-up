@@ -17,7 +17,7 @@ export function createGame(charIds: string[], stocks: number, seed: number,
       facing: sp.x < 0 ? 1 : -1, grounded: false, onPlatform: -1, jumpsLeft: 0,
       status: 'fall', statusFrame: 0, moveId: null,
       percent: 0, stocks, hitstun: 0, shield: def.stats.shieldMax, invuln: 0, respawn: 0, hitIds: [], ledgeCooldown: 0, upSpecialUsed: 0, charge: 0, hitlag: 0, airStallUsed: 0, stallLeft: 0, storedCharge: 0, thrustAngle: 0, shieldstun: 0, lag: 0,
-      tokens: def.stats.tokens?.max ?? 0, tokenCooldown: 0, armorHp: def.stats.armor?.max ?? 0, armorWait: 0, hatOff: 0, heldBy: -1, holding: -1, buried: 0, item: -1, holdFrames: 0,
+      tokens: def.stats.tokens?.max ?? 0, tokenCooldown: 0, armorHp: def.stats.armor?.max ?? 0, armorWait: 0, hatOff: 0, heldBy: -1, holding: -1, buried: 0, item: -1, holdFrames: 0, bufIn: null, bufPrev: null, bufAge: 0,
     }
   })
   return { frame: 0, rng: createRng(seed), players, winner: null, over: false, projectiles: [], items: [], training: opts.training ?? false, lastHit: null, events: [] }
@@ -86,6 +86,9 @@ const PLAYER_MIXERS: { [K in keyof PlayerState]-?: (v: PlayerState[K], mix: Mix,
   armorHp: (v, mix) => mix(v),
   armorWait: (v, mix) => mix(v),
   hatOff: (v, mix) => mix(v),
+  bufIn: (v, mix) => { if (v) { mix(v.buttons); mix(v.sx); mix(v.sy) } else mix(-1) },
+  bufPrev: (v, mix) => { if (v) { mix(v.buttons); mix(v.sx); mix(v.sy) } else mix(-1) },
+  bufAge: (v, mix) => mix(v),
   heldBy: (v, mix) => mix(v),
   holding: (v, mix) => mix(v),
   buried: (v, mix) => mix(v),
