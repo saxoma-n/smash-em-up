@@ -10,6 +10,7 @@ import { BTN, NEUTRAL, type FrameInput, type GameState } from '../src/sim/types'
 import { EKANSH_DOC } from './fixtures/ekansh-doc'
 import { measureOosFrame, measureShieldAdvantage } from './helpers/advantage'
 import { onGround, runFrames } from './helpers/duel'
+import { hitlagFor } from '../src/sim/combat'
 
 const E = CHARACTERS.ekansh
 const f = toFixed
@@ -471,4 +472,13 @@ test('the usmash finisher launches straight up from the end of the arc, not from
     }
   }
   throw new Error('the finisher never hit')
+})
+
+test('fsmash pull ticks freeze like any small hit; only the finisher gets the smash bonus', () => {
+  const g = onGround(CHARACTERS, ['ekansh', 'marco'], [0, 60])
+  const ss = runFrames(g, CHARACTERS, 140, (i, k) => (i === 0 && k < 2 ? { buttons: BTN.C_RIGHT, sx: 0, sy: 0 } : NEUTRAL))
+  const freezes = ss.filter(s => s.events.some(e => e.kind === 'hit' && e.target === 1)).map(s => [s.events.find(e => e.kind === 'hit')!.damage, s.players[1].hitlag])
+  expect(freezes.length).toBe(7)
+  for (const [dmg, hl] of freezes.slice(0, 6)) expect([dmg, hl]).toEqual([18, hitlagFor(18)])
+  expect(freezes[6]).toEqual([120, Math.min(15, Math.floor((hitlagFor(120) * 5) / 4))])
 })

@@ -197,9 +197,10 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
     // Hitlag: a melee hit (body or shield) freezes attacker and target; a projectile body hit freezes
     // only the target; a projectile shield hit freezes nobody (the doc's projectile shield advantage
     // assumes no freeze). Several hits on a frame keep the largest. A counter freezes both `freeze` frames;
-    // a hitbox's own `hitlag` wins over the formula; smash attacks (moves with chargeFrame) freeze x1.25.
+    // a hitbox's own `hitlag` wins over the formula; smash-attack launchers (moves with chargeFrame, not
+    // their pull ticks) freeze x1.25.
     const base = hb.hitlag ?? hitlagFor(hb.damage)
-    const hl = counter ? counter.freeze : smash && hb.hitlag === undefined ? Math.min(15, Math.floor((base * 5) / 4)) : base
+    const hl = counter ? counter.freeze : smash && !hb.pull && hb.hitlag === undefined ? Math.min(15, Math.floor((base * 5) / 4)) : base
     if (!projectile) {
       const a = state.players[attacker]
       a.hitlag = Math.max(a.hitlag, hl)

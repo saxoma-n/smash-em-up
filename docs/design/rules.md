@@ -37,7 +37,7 @@
 
 ## 6. Movement & Knockback
 
-- **Hitlag:** 4 frames + 0.65 per percent of damage, capped at 15; smash-attack hits freeze 25% longer; a hitbox may set its own freeze (multi-hit ticks that should land with weight). The defender shakes ±(2 + 0.5 × frames left) units while frozen.
+- **Hitlag:** 4 frames + 0.65 per percent of damage, capped at 15; smash-attack launching hits (not their pull ticks) freeze 25% longer; a hitbox may set its own freeze (multi-hit ticks that should land with weight). The defender shakes ±(2 + 0.5 × frames left) units while frozen.
 - **Launches:** launch speed is 1.5× the knockback, then slows by 0.3 px/frame every airborne frame (only while rising, vertically); gravity is halved in hitstun. Hitting the floor in hitstun at 8 px/frame or faster bounces back up at half speed instead of landing.
 - **Directional influence:** the launched fighter's stick turns the launch up to 15° toward it (only the part across the launch counts).
 - **Jumps:** releasing jump before jumpsquat ends gives a short hop (0.7× jump speed, about half the height). Holding down past the apex fast-falls at 1.6× fall speed (not during an air stall or hitstun).
