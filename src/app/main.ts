@@ -1,22 +1,42 @@
+import '@fontsource/barlow-condensed/900-italic.css'
 import { CHARACTERS } from '../characters'
 import { GAME_KEYS, readKeyboard, UI_KEYS } from '../input/keyboard'
-import { drawGame, focusView, lerpView } from '../render/draw'
 import { controlsHtml } from '../render/controls'
-import { drawHud } from '../render/hud'
+import { createBackdrop } from '../render3d/backdrop'
+import { fighterViews } from '../render3d/fighters'
+import { createDebug } from '../render3d/debug'
+import { createFx } from '../render3d/fx'
+import { initControlsFold, mountHud } from '../render3d/hud'
+import { createPost } from '../render3d/post'
+import { createRenderer } from '../render3d/renderer'
+import { createContactShadows } from '../render3d/shadow'
+import { createStage3D } from '../render3d/stage3d'
+import { resizeView } from '../render3d/view'
 import { MAIN_STAGE } from '../sim/stage'
 import { createGame, resetDummy } from '../sim/state'
 import { step } from '../sim/step'
-import { NEUTRAL, type FrameInput } from '../sim/types'
+import { NEUTRAL, type FrameInput, type SimEvent } from '../sim/types'
 import { FixedLoop } from './loop'
 import { dummyInput } from './mode'
 
 const canvas = document.getElementById('game') as HTMLCanvasElement
-const ctx = canvas.getContext('2d')!
+const hud = mountHud(document.getElementById('hud')!)
+const r3 = createRenderer(canvas, MAIN_STAGE)
+r3.composer = createPost(r3)
+r3.add(createBackdrop(r3))
+r3.add(createStage3D(r3, MAIN_STAGE))
+r3.add(createContactShadows(r3, MAIN_STAGE))
+r3.add(fighterViews(r3, CHARACTERS))
+r3.add(createFx(r3, MAIN_STAGE))
+const dbg = createDebug(r3)
+r3.add(dbg)
+Object.assign(window, { __r3: r3 })
 
 // Training: the local player (P1, keyboard) against a standing dummy (P2); both picked in the corner.
 const picks = ['ekansh', 'marco']
 let state = createGame(picks, 1, Date.now() >>> 0, { training: true })
 const picker = document.getElementById('picker')!
+const controls = document.getElementById('controls')!
 picks.forEach((id, i) => {
   const label = document.createElement('label')
   label.textContent = i === 0 ? 'You ' : ' Dummy '
@@ -25,22 +45,23 @@ picks.forEach((id, i) => {
   sel.addEventListener('change', () => {
     picks[i] = sel.value
     state = createGame(picks, 1, Date.now() >>> 0, { training: true })
+    if (i === 0) controls.innerHTML = controlsHtml(picks[0])
     sel.blur() // keep game keys from changing the selection
   })
   label.append(sel)
   picker.append(label)
 })
 let prevInputs: FrameInput[] = [NEUTRAL, NEUTRAL]
-let debug = false
 let dummyShield = false
 const keys = new Set<string>()
-document.getElementById('controls')!.innerHTML = controlsHtml()
+controls.innerHTML = controlsHtml(picks[0])
+initControlsFold(document.getElementById('controls-toggle') as HTMLButtonElement, document.getElementById('controls')!)
 
 addEventListener('keydown', e => {
   if (GAME_KEYS.has(e.code)) e.preventDefault()
   if (e.repeat) return
   keys.add(e.code)
-  if (e.code === UI_KEYS.debug) { e.preventDefault(); debug = !debug }
+  if (e.code === UI_KEYS.debug) { e.preventDefault(); dbg.enabled = !dbg.enabled }
   if (e.code === UI_KEYS.reset) state = resetDummy(state)
   if (e.code === UI_KEYS.dummyShield) dummyShield = !dummyShield
 })
@@ -53,23 +74,24 @@ function readInputs(): FrameInput[] {
   return [readKeyboard(keys), dummyInput(dummyShield)]
 }
 
+// Every tick's events since the last render, each with its frame: a slow frame can run several
+// ticks, and state.events holds only the newest one (render3d/fx/ledger.ts keys them by frame).
+let tickEvents: { frame: number; events: SimEvent[] }[] = []
 function tick(): void {
   const inputs = readInputs()
   state = step(state, inputs, prevInputs, MAIN_STAGE)
   prevInputs = inputs
+  if (state.events.length > 0) tickEvents.push({ frame: state.frame, events: state.events })
 }
 
-const CAMERA_EASE = 0.12 // fraction of the way to the target view per rendered frame
-let view = focusView(MAIN_STAGE, state)
-
 function render(): void {
+  const now = performance.now()
   const dpr = window.devicePixelRatio || 1
-  const w = Math.max(1, Math.round(canvas.clientWidth * dpr))
-  const h = Math.max(1, Math.round(canvas.clientHeight * dpr))
-  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h }
-  view = lerpView(view, focusView(MAIN_STAGE, state), CAMERA_EASE)
-  drawGame(ctx, state, MAIN_STAGE, debug, view)
-  drawHud(ctx, state)
+  const v = resizeView(canvas.clientWidth, canvas.clientHeight, dpr)
+  r3.resize(v.w, v.h, v.ratio)
+  r3.render({ ...state, tickEvents }, now / 1000)
+  tickEvents = []
+  hud.update(state)
 }
 
 const loop = new FixedLoop(tick, render)

@@ -31,7 +31,7 @@ function press(p: PlayerState, buttons: number) { applyMovement(p, inp(buttons),
 function groundJump(p: PlayerState) {
   press(p, BTN.JUMP)
   expect(p.status).toBe('jumpsquat')
-  for (let i = 0; i < JUMPSQUAT; i++) { applyJumpsquat(p, def); applyMovement(p, NEUTRAL, NEUTRAL, def, MAIN_STAGE) }
+  for (let i = 0; i < JUMPSQUAT; i++) { applyJumpsquat(p, def, inp(BTN.JUMP)); applyMovement(p, NEUTRAL, NEUTRAL, def, MAIN_STAGE) }
 }
 
 test('bruiser is registered with sane integer stats', () => {
@@ -138,7 +138,7 @@ test('DOWN on soft platform drops through, on solid does not', () => {
   const p = grounded(1, (MAIN_STAGE.platforms[1].x1 + MAIN_STAGE.platforms[1].x2) / 2)
   press(p, BTN.DOWN)
   expect(p.grounded).toBe(false); expect(p.onPlatform).toBe(-1)
-  run(p, inp(BTN.DOWN), 5)
+  run(p, inp(BTN.DOWN), 3) // held DOWN also fast-falls, so only a few frames before the main stage
   expect(p.grounded).toBe(false); expect(p.y).toBeGreaterThan(MAIN_STAGE.platforms[1].y)
   expect(p.jumpsLeft).toBe(st.maxJumps - 1)
   run(p, NEUTRAL, 120)

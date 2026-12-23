@@ -1,117 +1,186 @@
 import { toFixed } from '../sim/fixed'
-import { hb } from './build'
+import { advStun, dhb, docMove } from './build'
+import { BTN } from '../sim/types'
 import type { CharacterDef } from './types'
 
 const f = toFixed
+const BLAST = 0, PACKET = 1, PAYLOAD = 2, FAIR = 3 // projectiles[] indices
 
-// Ekansh, "Coder Supreme" (docs/fighterdesigns.md #3): a slow, floaty zoner with a laptop. Strong
-// projectiles and lingering traps, sluggish ground speed and slow close-range swings. First estimates.
-// 32x50 px: centre 16 px from either side, 25 px above the feet.
-// shortcut: Compile Blast is a fixed mid-size shot (no stored charge) and Malware Spike's pillar is a
-// tall slow projectile; both need per-player charge / spawn-on-hit sim support to match the design.
+// Ekansh, "Coder Supreme": a slow, floaty remote hacker with a glowing laptop. Built to
+// docs/design/ekansh.md (grabs and throws not yet implemented); tests/ekansh-frames.test.ts checks
+// every doc number. Frames are written in doc numbers through docMove/dhb (build.ts); shield stun
+// comes from the doc's shield advantage (advStun; aerials: advantage + landing lag).
+// 34x56 px: centre 17 px from either side, 28 px above the feet.
 export const EKANSH: CharacterDef = {
   id: 'ekansh',
   name: 'Ekansh',
   color: '#7a5cff',
   stats: {
-    runSpeed: 448, // 1.75 px/f: sluggish
-    airSpeed: 288,
-    airAccel: 22,
-    groundAccel: 56, // 8 frames to full run
-    friction: 46,
+    runSpeed: 870, // 3.4 px/f: sluggish, second slowest after Marco
+    airSpeed: 512, // 2.0 px/f
+    airAccel: 64, // full drift in 8 frames
+    groundAccel: 218, // full run in 4 frames
+    friction: 96,
     gravity: 168, // floaty
     fallSpeed: 2688, // 10.5 px/f
     jumpVel: 3456,
     doubleJumpVel: 3200,
     maxJumps: 2,
     weight: 94,
-    width: f(32),
-    height: f(50),
+    width: f(34),
+    height: f(56),
     shieldMax: 12800,
     dodgeFrames: 27,
     dodgeInvuln: 15,
     ledgeRange: 6144,
   },
   moves: {
-    // Laptop-lid tap: slow for a jab.
-    jab: { startup: 5, active: 2, endlag: 13, hitboxes: [hb(22, -6, 22, 16, 3, 1.5, 1, 40, 8, 5, 6)] },
-    // Forward Tilt: compressed binary pulse from the screen, pushes foes back.
-    ftilt: { startup: 8, active: 4, endlag: 18, hitboxes: [hb(40, -6, 40, 18, 8, 4, 4, 20, 13, 8, 11)] },
-    // Up Tilt: open laptop swung in a tight arc overhead.
-    utilt: { startup: 7, active: 5, endlag: 17, hitboxes: [hb(4, -34, 40, 22, 7, 3.5, 4, 88, 13, 7, 11)] },
-    // Down Tilt: low blast of fan exhaust across the floor that pops foes up.
-    dtilt: { startup: 7, active: 4, endlag: 16, hitboxes: [hb(38, 20, 46, 10, 6, 3.5, 2.5, 75, 14, 7, 10)] },
-    // Dash attack: stumbling laptop shove.
+    // Jab, Syntax Sequence: laptop edge forward, back across, then a strike and a static burst.
+    // The doc gives no cancel window; ATTACK on statusFrame 6..18 chains to the next jab.
+    jab: { ...docMove(25, 5, 6), chain: { next: 'jab2', from: 6, to: 18 }, hitboxes: [dhb(22, -8, 26, 22, 1.7, 1.5, 0.5, 80, 8, 5, 6)] },
+    jab2: { ...docMove(25, 4, 6), chain: { next: 'jab3', from: 6, to: 18 }, hitboxes: [dhb(22, -8, 28, 22, 1.8, 1.5, 0.5, 80, 8, 4, 6)] },
+    jab3: {
+      ...docMove(37, 6, 13), hitboxes: [
+        dhb(22, -8, 28, 22, 1.0, 1.5, 0, 70, 6, 6, 8, 0),
+        dhb(30, -8, 40, 30, 4.5, 4, 5, 40, 14, 12, 13, 1),
+      ],
+    },
+    // Forward Tilt: compressed binary pulse, ~2.5 character lengths, decays over its window. One hit
+    // (all windows group 0): whichever window touches first applies.
+    ftilt: {
+      ...docMove(33, 7, 12), hitboxes: [
+        dhb(47, -8, 86, 18, 13.0, 4.5, 7, 35, 16, 7, 8, 0, { shieldstun: advStun(-14, 33, 7) }),
+        dhb(47, -8, 86, 18, 10.5, 4.5, 7, 35, 16, 9, 10, 0, { shieldstun: advStun(-14, 33, 9) }),
+        dhb(47, -8, 86, 18, 8.0, 4.5, 7, 35, 16, 11, 12, 0, { shieldstun: advStun(-14, 33, 11) }),
+      ],
+    },
+    // Up Tilt: laptop swung up from the chest to overhead; far / close sweetspots (one hit).
+    utilt: {
+      ...docMove(37, 5, 9), hitboxes: [
+        dhb(24, -26, 34, 40, 10.0, 4, 6.5, 88, 15, 5, 7, 0, { shieldstun: advStun(-22, 37, 5) }),
+        dhb(-4, -38, 30, 34, 9.0, 4, 6.5, 88, 15, 5, 7, 0, { shieldstun: advStun(-22, 37, 5) }),
+        dhb(22, -40, 34, 28, 8.0, 4, 6.5, 88, 15, 8, 9, 0, { shieldstun: advStun(-22, 37, 8) }),
+        dhb(-4, -38, 30, 34, 9.0, 4, 6.5, 88, 15, 8, 9, 0, { shieldstun: advStun(-22, 37, 8) }),
+      ],
+    },
+    // Down Tilt: low blast of superheated air along the floor, reaches ledge hangers, launches up.
+    dtilt: { ...docMove(40, 8, 10), hitboxes: [dhb(42, 28, 60, 16, 14.0, 4, 6.5, 80, 16, 8, 10, 0, { shieldstun: advStun(-19, 40, 8) })] },
+    // Dash Attack: explosive lunge, biggest on its clean frames.
     dashattack: {
-      startup: 9, active: 5, endlag: 22,
-      motion: [{ frame: 0, vx: f(2) }, { frame: 14 }],
-      hitboxes: [hb(24, -2, 30, 24, 9, 3.5, 4.5, 45, 14, 9, 13)],
+      ...docMove(45, 10, 14),
+      motion: [{ frame: 0, vx: f(2.5) }, { frame: 14 }],
+      hitboxes: [
+        dhb(30, -4, 48, 32, 11.0, 4, 6, 45, 15, 10, 11, 0, { shieldstun: advStun(-20, 45, 10) }),
+        dhb(26, -4, 36, 24, 11.0, 4, 6, 45, 15, 12, 14, 0, { shieldstun: advStun(-20, 45, 12) }),
+      ],
     },
-    // Forward Smash: multi-hit firewall beam; four ticks (kbGrowth 0) then the launching hit.
+    // Forward Smash, Firewall Stream: a chest-high beam ~3.5-4 character lengths long. Six pulling
+    // ticks (1.8% each) hold the target in until the 7.5% surge; short or crouched bodies pass under.
     fsmash: {
-      startup: 18, chargeFrame: 5, active: 15, endlag: 30, hitboxes: [
-        hb(50, -6, 70, 16, 2, 1, 0, 0, 10, 18, 20, 0),
-        hb(50, -6, 70, 16, 2, 1, 0, 0, 10, 21, 23, 1),
-        hb(50, -6, 70, 16, 2, 1, 0, 0, 10, 24, 26, 2),
-        hb(50, -6, 70, 16, 2, 1, 0, 0, 10, 27, 29, 3),
-        hb(54, -6, 76, 20, 8, 6, 8.5, 35, 20, 30, 32, 4),
+      ...docMove(77, 17, 40), chargeFrame: 8, hitboxes: [
+        dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 17, 17, 0, { pull: true, shieldstun: advStun(-31, 77, 17) }),
+        dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 21, 21, 1, { pull: true, shieldstun: advStun(-31, 77, 21) }),
+        dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 25, 25, 2, { pull: true, shieldstun: advStun(-31, 77, 25) }),
+        dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 29, 29, 3, { pull: true, shieldstun: advStun(-31, 77, 29) }),
+        dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 33, 33, 4, { pull: true, shieldstun: advStun(-31, 77, 33) }),
+        dhb(76, -12, 124, 14, 1.8, 0, 0, 0, 8, 37, 37, 5, { pull: true, shieldstun: advStun(-31, 77, 37) }),
+        dhb(78, -14, 128, 20, 12.0, 8, 8.5, 30, 22, 40, 40, 6, { shieldstun: advStun(-31, 77, 40) }),
       ],
     },
-    // Up Smash: vertical column of glitching code, drags up into a finishing pop.
+    // Up Smash, Data Column: five bursts on an even arc over his head (radius 48 px around a point 20 px
+    // above his centre, at 15/52/90/128/165 degrees): from in front of his chest, over the top (the
+    // third reaches the platform above), down behind him. The ticks pull the target along the arc; the
+    // last burst pops it straight up from the back end of the arc.
     usmash: {
-      startup: 14, chargeFrame: 4, active: 10, endlag: 30, hitboxes: [
-        hb(0, -54, 28, 64, 3, 2, 0, 90, 10, 14, 18, 0),
-        hb(0, -60, 32, 70, 11, 5.5, 8.5, 90, 20, 19, 23, 1),
+      ...docMove(47, 11, 28), chargeFrame: 6, hitboxes: [
+        dhb(46, -32, 48, 48, 3.0, 0, 0, 0, 14, 11, 12, 0, { pull: true, shieldstun: advStun(-22, 47, 11), hitlag: 7 }),
+        dhb(30, -58, 44, 44, 2.5, 0, 0, 0, 14, 15, 16, 1, { pull: true, shieldstun: advStun(-22, 47, 15), hitlag: 7 }),
+        dhb(0, -68, 44, 44, 2.5, 0, 0, 0, 14, 19, 20, 2, { pull: true, shieldstun: advStun(-22, 47, 19), hitlag: 7 }),
+        dhb(-30, -58, 44, 44, 2.5, 0, 0, 0, 14, 23, 24, 3, { pull: true, shieldstun: advStun(-22, 47, 23), hitlag: 7 }),
+        dhb(-46, -32, 48, 48, 7.0, 9, 8, 90, 22, 27, 28, 4, { shieldstun: advStun(-22, 47, 27) }),
       ],
     },
-    // Down Smash: plasma burst in front, then a second blast behind.
+    // Down Smash, Dual-Boot Surge: a low burst in front, then a stronger blast behind (no link).
     dsmash: {
-      startup: 11, chargeFrame: 3, active: 10, endlag: 30, hitboxes: [
-        hb(34, 18, 38, 16, 12, 5, 8, 28, 19, 11, 13),
-        hb(-34, 18, 38, 16, 13, 5.5, 8.5, 152, 20, 17, 20),
+      ...docMove(52, 9, 25), chargeFrame: 4, hitboxes: [
+        dhb(30, 18, 42, 20, 11.5, 5, 7.5, 30, 18, 9, 9, 0, { shieldstun: advStun(-35, 52, 9) }),
+        dhb(-36, 14, 54, 28, 14.0, 6, 9, 155, 20, 23, 25, 1, { shieldstun: advStun(-19, 52, 23) }),
       ],
     },
-    // Neutral Air: laptop waved in a wide ring of static around him.
-    nair: { startup: 7, active: 12, endlag: 14, landingLag: 10, movable: true, hitboxes: [hb(0, 0, 60, 60, 7, 3, 4, 50, 12, 7, 18)] },
-    // Forward Air: burst of cursor sparks forward that pushes him slightly back.
+    // Aerials: shield stun = advantage + landing lag (hit the shield, then land).
+    // Neutral Air: the glowing laptop waved in a full circle: front, overhead, behind, under (one hit).
+    nair: {
+      ...docMove(41, 8, 21), landingLag: 11, movable: true, hitboxes: [
+        dhb(24, -4, 30, 44, 10.0, 4, 5.5, 50, 15, 8, 10, 0, { shieldstun: -7 + 11 }),
+        dhb(0, -40, 46, 26, 10.0, 4, 5.5, 50, 15, 11, 12, 0, { shieldstun: -7 + 11 }),
+        dhb(-24, -4, 30, 44, 10.0, 4, 5.5, 50, 15, 13, 16, 0, { shieldstun: -7 + 11 }),
+        dhb(0, 34, 46, 26, 10.0, 4, 5.5, 50, 15, 17, 21, 0, { shieldstun: -7 + 11 }),
+      ],
+    },
+    // Forward Air: a burst of cursor sparks (projectiles[FAIR]) that nudges him back.
     fair: {
-      startup: 8, active: 4, endlag: 17, landingLag: 10, movable: true,
-      motion: [{ frame: 8, vx: f(-1.5) }, { frame: 14 }],
-      hitboxes: [hb(38, -2, 40, 22, 8, 3, 4.5, 35, 13, 8, 11)],
+      ...docMove(43, 12, 12), landingLag: 12, movable: true, hitboxes: [],
+      spawn: { frame: 11, kind: FAIR, x: f(26), y: f(-6) },
+      motion: [{ frame: 11, vx: f(-1.5) }, { frame: 18 }],
     },
-    // Back Air: corrupted-data surge behind him, his strongest aerial (180 - 35).
-    bair: { startup: 10, active: 3, endlag: 20, landingLag: 12, movable: true, hitboxes: [hb(-36, -2, 40, 20, 14, 4.5, 7.5, 145, 19, 10, 12)] },
-    // Up Air: rapid multi-hit stream of binary sparks upward, last hit launches.
-    uair: {
-      startup: 7, active: 12, endlag: 15, landingLag: 9, movable: true, hitboxes: [
-        hb(0, -40, 26, 40, 2, 1.5, 0, 90, 9, 7, 9, 0),
-        hb(0, -40, 26, 40, 2, 1.5, 0, 90, 9, 10, 12, 1),
-        hb(0, -40, 26, 40, 2, 1.5, 0, 90, 9, 13, 15, 2),
-        hb(0, -44, 30, 44, 6, 4, 6.5, 88, 16, 16, 18, 3),
+    // Back Air: a wide surge of corrupted data behind him at head height.
+    bair: {
+      ...docMove(47, 9, 11), landingLag: 11, movable: true, hitboxes: [
+        dhb(-30, -10, 42, 28, 13.0, 5, 8, 145, 18, 9, 10, 0, { shieldstun: -6 + 11 }),
+        dhb(-30, -10, 42, 28, 11.0, 4, 6.5, 145, 16, 11, 11, 0, { shieldstun: -6 + 11 }),
       ],
     },
-    // Down Air: laptop slammed downward, spikes.
-    dair: { startup: 12, active: 5, endlag: 20, landingLag: 15, movable: true, hitboxes: [hb(0, 30, 30, 24, 12, 3, 5, 270, 17, 12, 16)] },
-    // Neutral Special (Compile Blast): a slow, heavy binary orb (projectiles[0]).
-    nspecial: { startup: 16, active: 1, endlag: 22, hitboxes: [], spawn: { frame: 16, kind: 0, x: f(22), y: f(-6) } },
-    // Side Special (Malware Spike): fast low surge of corruption along the floor (projectiles[1]).
-    sspecial: { startup: 12, active: 1, endlag: 24, hitboxes: [], spawn: { frame: 12, kind: 1, x: f(20), y: f(18) } },
-    // Up Special (Overclock Thruster): sustained steerable fan-exhaust flight, no damage.
-    uspecial: {
-      startup: 6, active: 26, endlag: 20, movable: true,
-      motion: [{ frame: 6, vy: f(-4.5), gravityScale: 0 }, { frame: 32 }],
-      hitboxes: [],
+    // Up Air: the forward smash beam turned upward: a tall narrow column of binary sparks straight up,
+    // five pulling ticks then a launching pulse (13.0% total).
+    uair: {
+      ...docMove(59, 17, 34), landingLag: 13, movable: true, hitboxes: [
+        ...[17, 20, 23, 26, 29].map((fr, g) => dhb(0, -86, 18, 116, 1.8, 0, 0, 0, 7, fr, fr, g, { pull: true, shieldstun: -11 + 13 })),
+        dhb(0, -88, 26, 120, 4.0, 5, 7, 88, 18, 34, 34, 5, { shieldstun: -11 + 13 }),
+      ],
     },
-    // Down Special (Trojan Mines): drops an error pop-up that lingers at his feet, launching upward.
-    dspecial: { startup: 10, active: 1, endlag: 28, hitboxes: [], spawn: { frame: 10, kind: 2, x: f(18), y: f(14) } },
+    // Down Air: a pulse straight down; the tip spikes on its first frames, then a diagonal launcher.
+    dair: {
+      ...docMove(54, 20, 25), landingLag: 17, movable: true, hitboxes: [
+        dhb(0, 48, 26, 16, 15.0, 4, 6, 270, 20, 20, 21, 0, { shieldstun: -12 + 17 }),
+        dhb(0, 28, 30, 18, 10.0, 3, 5, 300, 16, 20, 21, 0, { shieldstun: -12 + 17 }),
+        dhb(0, 40, 52, 24, 12.0, 4.5, 7, 40, 18, 22, 25, 0, { shieldstun: -12 + 17 }),
+        dhb(0, 24, 30, 16, 8.0, 3, 5, 50, 14, 22, 25, 0, { shieldstun: -12 + 17 }),
+      ],
+    },
+    // Neutral Special, Compile Blast: 12 frames to start compiling, then the charge builds (132 frames
+    // to full) and is kept; SPECIAL fires it (3 frames), SHIELD stores it (4 frames).
+    nspecial: { startup: 12, active: 1, endlag: 1, hitboxes: [], chargeSpecial: { enter: 12, max: 132, fireMove: 'nspecialFire', cancelFrames: 4 } },
+    nspecialFire: { ...docMove(39, 3, 3), hitboxes: [], spawn: { frame: 2, kind: BLAST, x: f(24), y: f(-6) } },
+    // Side Special, Packet Missile: tilt = a slow packet that tracks height; smash = a fast straight payload.
+    sspecial: { ...docMove(46, 27, 27), hitboxes: [], spawn: { frame: 26, kind: PACKET, x: f(24), y: f(-6) } },
+    sspecialSmash: { ...docMove(49, 23, 23), hitboxes: [], spawn: { frame: 22, kind: PAYLOAD, x: f(24), y: f(-6) } },
+    // Up Special, Overclock Thruster: 14 frames of startup, then a stick-steered jet (straight up to
+    // nearly flat), then helpless. Speed and duration are not in the doc (spec builder call).
+    uspecial: {
+      startup: 14, active: 30, endlag: 6, movable: true, hitboxes: [],
+      thrust: { from: 14, to: 43, speed: f(4.5), minAngle: 10, turnRate: 6 },
+      freefall: true, landingLag: 14, freefallLandingLag: 18,
+    },
+    // Down Special, Firewall Reflector: a low-set-knockback pulse on frame 3, then a reflecting barrier
+    // from frame 4 held while SPECIAL is held (38 frames minimum, 15 frames of endlag on release).
+    dspecial: {
+      startup: 2, active: 21, endlag: 15, hold: { frame: 22, button: BTN.SPECIAL }, airStall: { frames: 12 },
+      hitboxes: [dhb(22, -4, 28, 44, 2.0, 3, 0, 30, 10, 3, 3, 0, { shieldstun: advStun(-32, 38, 3) })],
+      reflect: { from: 3, to: 22, x: f(16), y: f(-6), w: f(28), h: f(60), damageMul: 384, speedMul: 486 },
+    },
   },
+  // life = doc active frames + 1: stepProjectiles counts life down before hits are checked.
   projectiles: [
-    // Compile Blast orb: slow, big, strong.
-    { move: 'nspecial', w: f(22), h: f(22), vx: f(3.5), vy: 0, gravity: 0, life: 90, damage: 120, baseKb: f(4), kbGrowth: f(6.5), angle: 38, hitstun: 18 },
-    // Malware Spike surge: fast, low, light.
-    { move: 'sspecial', w: f(26), h: f(12), vx: f(6.5), vy: 0, gravity: 0, life: 40, damage: 70, baseKb: f(2.5), kbGrowth: f(3), angle: 70, hitstun: 16 },
-    // Trojan Mine: hangs still for 1.5 s, then expires; launches straight up. Short life + long dspecial
-    // endlag keep at most ~3 alive, so mines cannot fill the shared MAX_PROJECTILES cap.
-    { move: 'dspecial', w: f(20), h: f(16), vx: 0, vy: 0, gravity: 0, life: 90, damage: 100, baseKb: f(4.5), kbGrowth: f(5), angle: 90, hitstun: 18 },
+    // BLAST: Compile Blast, a 4.0% ping uncharged up to a 26.0% beam from above his head to his knees.
+    {
+      move: 'nspecialFire', w: f(12), h: f(12), vx: f(3), vy: 0, gravity: 0, life: 61, damage: 40, baseKb: f(2), kbGrowth: f(1.5), angle: 25, hitstun: 8,
+      full: { w: f(40), h: f(46), vx: f(7), damage: 260, baseKb: f(7), kbGrowth: f(9) },
+    },
+    // PACKET: homing packet, slow enough to walk behind, follows the target's height.
+    { move: 'sspecial', w: f(14), h: f(12), vx: f(1.5), vy: 0, gravity: 0, life: 96, damage: 75, baseKb: f(3.5), kbGrowth: f(4), angle: 45, hitstun: 14, homing: { accel: 16, maxVy: 384 }, shieldstun: advStun(-10, 46, 27) },
+    // PAYLOAD: overclocked payload, a fast straight rocket and a ledge killer.
+    { move: 'sspecialSmash', w: f(22), h: f(12), vx: f(7), vy: 0, gravity: 0, life: 72, damage: 145, baseKb: f(5), kbGrowth: f(8.5), angle: 30, hitstun: 18, shieldstun: advStun(-12, 49, 23) },
+    // Forward Air spark: mid-range, 8.0% for its first 5 frames, then 6.0%.
+    { move: 'fair', w: f(22), h: f(16), vx: f(6), vy: 0, gravity: 0, life: 10, damage: 80, baseKb: f(3), kbGrowth: f(5), angle: 40, hitstun: 14, decay: { after: 5, damage: 60 }, shieldstun: -1 + 12 },
   ],
 }

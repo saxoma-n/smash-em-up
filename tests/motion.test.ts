@@ -5,7 +5,7 @@ import type { CharacterDef, MoveDef } from '../src/characters/types'
 import { hitKey, resolveHits } from '../src/sim/combat'
 import { fmul, toFixed } from '../src/sim/fixed'
 import { advanceMove, motionAt } from '../src/sim/moves'
-import { applyMovement } from '../src/sim/physics'
+import { applyMovement, HITSTUN_GRAVITY, KB_DECAY } from '../src/sim/physics'
 import { MAIN_STAGE } from '../src/sim/stage'
 import { createGame } from '../src/sim/state'
 import { NEUTRAL, type PlayerState } from '../src/sim/types'
@@ -107,8 +107,8 @@ test('no motion once a hit interrupts the move (moveId null)', () => {
   begin(p, 'fast'); tick(p)
   p.status = 'hitstun'; p.moveId = null; p.hitstun = 20; p.vx = f(3); p.vy = 0
   applyMovement(p, NEUTRAL, NEUTRAL, MOVER, MAIN_STAGE)
-  expect(p.vy).toBe(st.gravity)
-  expect(p.vx).toBe(f(3))
+  expect(p.vy).toBe(fmul(st.gravity, HITSTUN_GRAVITY)) // hitstun: half gravity, knockback decay
+  expect(p.vx).toBe(f(3) - KB_DECAY)
   // gated on moveId itself, not only on status: no key applies with moveId null
   const q = player(f(-500), f(-300), false)
   begin(q, 'fast'); tick(q)

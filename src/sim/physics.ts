@@ -1,13 +1,33 @@
-import type { CharacterDef } from '../characters/types'
+import type { CharacterDef, CharStats } from '../characters/types'
 import { fmul } from './fixed'
 import { cosFP, sinFP, stickAngle } from './trig'
 import { motionAt } from './moves'
 import type { Stage } from './stage'
-import { BTN, type FrameInput, type PlayerState, type Status } from './types'
+import { BTN, type FrameInput, type GameState, type PlayerState, type Status } from './types'
 
 const STICK_DEADZONE = 24 // |sx| below this is neutral
+export const SHORT_HOP = 179 // x0.7 jump speed when JUMP is released before jumpsquat ends (about half the height)
+export const FAST_FALL = 410 // x1.6 fall speed while DOWN is held in the air, from the apex on
 export const JUMPSQUAT = 3 // frames on the ground between a ground jump press and leaving the ground
 export const STICK_DOWN = 64 // sy at or above this counts as DOWN (y grows downward, so +sy = down)
+
+// Launches (rules.md "Movement & Knockback"): launch velocity is knockback x1.5 (LAUNCH_MUL); in
+// hitstun it decays KB_DECAY per airborne frame (split over the axes by their share, rising vy only),
+// gravity is halved, and a hitstun landing at BOUNCE_MIN or faster bounces up at BOUNCE_KEEP.
+export const LAUNCH_MUL = 384
+export const KB_DECAY = 77
+export const HITSTUN_GRAVITY = 128
+export const BOUNCE_MIN = 2048
+export const BOUNCE_KEEP = 128
+
+// One airborne hitstun frame of velocity: knockback decay, then half gravity (capped at fallSpeed).
+export function hitstunStep(p: { vx: number; vy: number }, st: CharStats): void {
+  const ax = Math.abs(p.vx), ay = p.vy < 0 ? -p.vy : 0
+  const dx = ay === 0 ? KB_DECAY : Math.floor((KB_DECAY * ax) / (ax + ay))
+  p.vx = approach(p.vx, 0, dx)
+  if (ay > 0) p.vy = approach(p.vy, 0, KB_DECAY - dx)
+  p.vy = Math.min(p.vy + fmul(st.gravity, HITSTUN_GRAVITY), st.fallSpeed)
+}
 
 // Movement statuses this module owns; anything else (attack, hitstun, ...) is left alone.
 const MOVE_STATUSES: readonly Status[] = ['idle', 'run', 'jump', 'fall']
@@ -56,10 +76,11 @@ function leaveGround(p: PlayerState, maxJumps: number): void {
 // applyMovement); this runs right after defense, before move selection, and launches the jump on
 // the JUMPSQUAT-th frame, so an aerial pressed on that frame comes out on time (out-of-shield
 // aerial = JUMPSQUAT + its startup). A hit during jumpsquat replaces the status: no jump follows.
-export function applyJumpsquat(p: PlayerState, def: CharacterDef): void {
+// JUMP still held on that frame gives a full hop, released a short hop.
+export function applyJumpsquat(p: PlayerState, def: CharacterDef, input: FrameInput): void {
   if (p.status !== 'jumpsquat') return
   if (++p.statusFrame < JUMPSQUAT) return
-  p.vy = -def.stats.jumpVel
+  p.vy = (input.buttons & BTN.JUMP) !== 0 ? -def.stats.jumpVel : -fmul(def.stats.jumpVel, SHORT_HOP)
   p.jumpsLeft--
   p.grounded = false
   p.onPlatform = -1
@@ -69,7 +90,8 @@ export function applyJumpsquat(p: PlayerState, def: CharacterDef): void {
 
 // Advances one frame of movement for a player. Mutates p (step calls this on a cloned state).
 // Order: horizontal control, jump/drop, gravity, integrate, ground/landing resolution.
-export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef, stage: Stage): void {
+// bufferedJump: a JUMP press from step's input buffer counts as pressed this frame.
+export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInput, def: CharacterDef, stage: Stage, bufferedJump = false): void {
   if (p.status === 'ledge') return // hanging: defense.ts owns position and velocity
   const st = def.stats
   // Shielding and dodging players do not run, turn, jump or drop (they still slide to a stop).
@@ -91,7 +113,8 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   // Horizontal.
   if (p.grounded) {
     if (dir !== 0) {
-      p.vx = approach(p.vx, dir * st.runSpeed, st.groundAccel)
+      // Reversing brakes and accelerates at once, so turnarounds (dash dancing) are snappy.
+      p.vx = approach(p.vx, dir * st.runSpeed, Math.sign(p.vx) === -dir ? st.groundAccel + st.friction : st.groundAccel)
       p.facing = dir as 1 | -1
     } else {
       p.vx = approach(p.vx, 0, st.friction)
@@ -102,7 +125,7 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
   if (key?.vx !== undefined) p.vx = p.facing * key.vx + 0
 
   // Jump (rising edge only) and drop-through (DOWN rising edge on a soft platform).
-  const jumpPressed = (input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0
+  const jumpPressed = bufferedJump || ((input.buttons & BTN.JUMP) !== 0 && (prev.buttons & BTN.JUMP) === 0)
   const downPressed = isDown(input) && !isDown(prev)
   if ((canJump || oosJump) && jumpPressed && p.jumpsLeft > 0 && p.grounded) {
     p.status = 'jumpsquat' // applyJumpsquat launches it JUMPSQUAT frames later
@@ -139,9 +162,13 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
 
   // Gravity (scaled by the motion key), then the key's vy override, which may exceed fallSpeed.
   // An air stall (MoveDef.airStall) holds vy at 0 instead.
+  const stalling = !p.grounded && p.stallLeft > 0
   if (thrusting) { /* velocity set above */ }
-  else if (!p.grounded && p.stallLeft > 0) { p.stallLeft--; p.vy = 0 }
+  else if (stalling) { p.stallLeft--; p.vy = 0 }
+  else if (!p.grounded && p.status === 'hitstun') hitstunStep(p, st)
   else if (!p.grounded) p.vy = Math.min(p.vy + fmul(st.gravity, key?.gravityScale ?? 256), st.fallSpeed)
+  // Fast-fall: holding DOWN past the apex (not in hitstun, a thrust or an air stall) falls at FAST_FALL x fallSpeed.
+  if (!p.grounded && !thrusting && !stalling && p.vy >= 0 && p.hitstun <= 0 && isDown(input)) p.vy = Math.max(p.vy, fmul(st.fallSpeed, FAST_FALL))
   if (key?.vy !== undefined) p.vy = key.vy
 
   // Integrate.
@@ -177,7 +204,10 @@ export function applyMovement(p: PlayerState, input: FrameInput, prev: FrameInpu
       if (prevY > pl.y || p.y < pl.y) continue
       if (land === -1 || pl.y < stage.platforms[land].y) land = i
     }
-    if (land !== -1) {
+    if (land !== -1 && p.status === 'hitstun' && p.vy >= BOUNCE_MIN) {
+      p.y = stage.platforms[land].y
+      p.vy = -fmul(p.vy, BOUNCE_KEEP)
+    } else if (land !== -1) {
       const pl = stage.platforms[land]
       p.y = pl.y
       p.vy = 0
@@ -253,4 +283,41 @@ function pushOutOfSlabs(p: PlayerState, def: CharacterDef, stage: Stage): void {
       p.vx = Math.max(p.vx, 0)
     }
   }
+}
+
+// Fighters push each other apart instead of overlapping (rules.md "Movement & Knockback"): each pair
+// whose bodies overlap is separated by the overlap, split between the two and at most PUSH_MAX each per
+// frame, so running into someone shoves both along at about half speed. A grounded fighter is never
+// pushed past its platform's edge (the other one takes the rest). Fighters that are frozen, launched,
+// held, buried, dodging or on a ledge are neither pushed nor push. All pairs are measured before any
+// moves, so the result does not depend on player order.
+export const PUSH_MAX = 768 // 3 px/f
+const NO_PUSH: readonly Status[] = ['dead', 'hitstun', 'held', 'buried', 'dodge', 'ledge']
+
+export function pushApart(s: GameState, defs: Record<string, CharacterDef>, stage: Stage, frozen: readonly boolean[]): void {
+  const ps = s.players
+  const can = (p: PlayerState, i: number) => !frozen[i] && p.respawn <= 0 && p.holding < 0 && p.heldBy < 0 && !NO_PUSH.includes(p.status)
+  const room = (p: PlayerState, dir: -1 | 1) => {
+    const pl = p.grounded ? platformById(stage, p.onPlatform) : undefined
+    return pl ? Math.max(0, dir < 0 ? p.x - pl.x1 : pl.x2 - p.x) : Infinity
+  }
+  const dx = ps.map(() => 0)
+  for (let i = 0; i < ps.length; i++) {
+    for (let j = i + 1; j < ps.length; j++) {
+      const a = ps[i], b = ps[j]
+      if (!can(a, i) || !can(b, j)) continue
+      const sa = defs[a.charId].stats, sb = defs[b.charId].stats
+      if (a.y - sa.height >= b.y || b.y - sb.height >= a.y) continue
+      const ov = ((sa.width + sb.width) >> 1) - Math.abs(a.x - b.x)
+      if (ov <= 0) continue
+      const [l, r] = a.x < b.x || (a.x === b.x && a.id < b.id) ? [i, j] : [j, i]
+      const rl = room(ps[l], -1), rr = room(ps[r], 1)
+      let ml = Math.min(Math.ceil(ov / 2), PUSH_MAX, rl)
+      const mr = Math.min(ov - ml, PUSH_MAX, rr)
+      ml = Math.min(ov - mr, PUSH_MAX, rl)
+      dx[l] -= ml
+      dx[r] += mr
+    }
+  }
+  ps.forEach((p, i) => { p.x += dx[i] })
 }

@@ -1,11 +1,14 @@
-import type { CharacterDef, HitStats } from '../characters/types'
+import type { CharacterDef, HitboxDef, HitStats, MoveDef } from '../characters/types'
 import { breakShield } from './defense'
 import { FP, fmul } from './fixed'
-import { activeHitboxes, CHARGE_MAX } from './moves'
-import { projectileDef, projectileStats } from './projectiles'
+import { dropItem, koItems } from './items'
+import { freeLock } from './locks'
+import { activeHitboxes, CHARGE_MAX, startMove, stickX, stickY } from './moves'
+import { LAUNCH_MUL } from './physics'
+import { dropHat, hatOf, projectileDef, projectileStats, spawnChild } from './projectiles'
 import type { Stage } from './stage'
 import { cosFP, sinFP } from './trig'
-import type { GameState, PlayerState } from './types'
+import { NEUTRAL, type FrameInput, type GameState, type PlayerState } from './types'
 
 // Combat: hit detection, knockback, hitstun, stocks and match end.
 //
@@ -22,13 +25,11 @@ import type { GameState, PlayerState } from './types'
 // acts again on the 60th frame after the KO.
 export const RESPAWN_FRAMES = 60
 export const RESPAWN_INVULN = 120 // invulnerable frames after reappearing
-export const PULL_MAX = 768 // fastest pull (MoveDef hitbox pull), fixed-point px/frame (3 px/frame)
-export const ARMOR_BREAK = 200 // tenths of a percent: damage armor absorbs in one move use before it breaks
-export const ARMOR_BREAK_STUN = 20 // extra hitstun frames on the hit that breaks armor
+export const PULL_MAX = 1536 // fastest pull (MoveDef hitbox pull), fixed-point px/frame (6 px/frame)
 
-// Hit freeze in frames for a hit of damageTenths: 3 + 1 per 2.5%, 3..15 (rules.md: 3 to 15 frames).
+// Hit freeze in frames for a hit of damageTenths: 4 + 0.65 per percent, 4..15 (rules.md: 3 to 15 frames).
 export function hitlagFor(damageTenths: number): number {
-  return Math.min(15, Math.max(3, 3 + Math.floor(damageTenths / 25)))
+  return Math.min(15, 4 + Math.floor((damageTenths * 65) / 1000))
 }
 
 // Shield stun of a hit: its explicit shieldstun, else about 0.8 frames per percent + 2.
@@ -73,17 +74,37 @@ export function hitKey(target: number, group: number): number {
   return group * 8 + target
 }
 
+// A hitbox's hit group at statusFrame: its group, shifted by 64 per elapsed rehit window (HitboxDef.rehit).
+export function groupOf(b: HitboxDef, statusFrame: number): number {
+  return b.rehit ? b.group + 64 * Math.floor((statusFrame - b.activeFrom) / b.rehit) : b.group
+}
+
 // shielded is read before any hit applies, so a shield broken this frame still absorbs every
 // hit of the frame (order-independent). facing is the launch direction (attacker's or projectile's).
-interface Hit { attacker: number; move: string; projectile: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean; ex: number; ey: number; bx: number; by: number }
+interface Hit { attacker: number; move: string; projectile: boolean; smash?: boolean; facing: 1 | -1; target: PlayerState; hb: HitStats; kb: number; shielded: boolean; ex: number; ey: number; bx: number; by: number; bury?: number; counter?: NonNullable<MoveDef['counter']> }
 
 // Centre of the overlap of two boxes (centre + full size), per axis.
 function overlapCentre(a: number, aw: number, b: number, bw: number): number {
   return (Math.max(a - (aw >> 1), b - (bw >> 1)) + Math.min(a + (aw >> 1), b + (bw >> 1))) >> 1
 }
 
+export const DI_MAX = 15 // degrees a held stick can turn a launch (rules.md "Movement & Knockback")
+const DI_DEADZONE = 24
+
+// Directional influence: the target's stick turns the launch toward it by up to DI_MAX degrees, in
+// proportion to the stick's component perpendicular to the launch (none along it). Returns hb with
+// the turned facing-relative angle.
+export function diAngle(hb: HitStats, facing: 1 | -1, input: FrameInput): HitStats {
+  const sx = stickX(input), sy = -stickY(input) // world y up
+  if (Math.abs(sx) < DI_DEADZONE && Math.abs(sy) < DI_DEADZONE) return hb
+  const wa = worldAngle(hb.angle, facing)
+  const cross = (cosFP(wa) * sy - sinFP(wa) * sx) >> 8
+  const di = Math.max(-DI_MAX, Math.min(DI_MAX, Math.trunc((DI_MAX * cross) / 127)))
+  return di === 0 ? hb : { ...hb, angle: worldAngle((wa + di + 360) % 360, facing) }
+}
+
 // Launch angle with facing applied, 0..359.
-function worldAngle(angle: number, facing: 1 | -1): number {
+export function worldAngle(angle: number, facing: 1 | -1): number {
   return facing === 1 ? angle : (540 - angle) % 360
 }
 
@@ -99,7 +120,7 @@ function worldAngle(angle: number, facing: 1 | -1): number {
 // its owner and out-of-play or invulnerable targets, hits every other target it overlaps this
 // frame, launches along its own facing, and is removed after the hits apply if it hit anything
 // (a shield included), so it can never reach a player behind a shield on a later frame.
-export function resolveHits(state: GameState, defs: Record<string, CharacterDef>): void {
+export function resolveHits(state: GameState, defs: Record<string, CharacterDef>, inputs: readonly FrameInput[] = []): void {
   reflectProjectiles(state, defs)
   const hits: Hit[] = []
   for (const attacker of state.players) {
@@ -113,7 +134,7 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       const ts = defs[target.charId].stats
       const tcy = target.y - (ts.height >> 1)
       // First listed hitbox whose group has not hit this target wins (lower index = higher priority).
-      const box = boxes.find(b => !attacker.hitIds.includes(hitKey(target.id, b.group)) && overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
+      const box = boxes.find(b => !attacker.hitIds.includes(hitKey(target.id, groupOf(b, attacker.statusFrame))) && overlaps(attacker.x + attacker.facing * b.x, acy + b.y, b.w, b.h, target.x, tcy, ts.width, ts.height))
       if (!box) continue
       const bx = attacker.x + attacker.facing * box.x
       const ex = overlapCentre(bx, box.w, target.x, ts.width)
@@ -121,38 +142,65 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       const hb = charged(box, attacker.charge)
       // Recorded before any hit applies, so an attacker interrupted by a same-frame hit ends with
       // empty hitIds whatever the player order.
-      attacker.hitIds.push(hitKey(target.id, box.group))
-      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield', ex, ey, bx, by: acy + box.y })
+      attacker.hitIds.push(hitKey(target.id, groupOf(box, attacker.statusFrame)))
+      hits.push({ attacker: attacker.id, move: attacker.moveId!, projectile: false, smash: adef.moves[attacker.moveId!]?.chargeFrame !== undefined, facing: attacker.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield', ex, ey, bx, by: acy + box.y, bury: box.bury })
     }
   }
-  const spent = new Set<number>() // indexes of projectiles that hit something this frame
+  const spent = new Set<number>() // indexes of projectiles that end this frame (hit something, or a finalHit)
   state.projectiles.forEach((pr, i) => {
     const def = projectileDef(state, pr, defs)
+    const final = def.finalHit !== undefined && pr.age === def.finalHit.at
     const pd = projectileStats(def, pr)
+    const hb: HitStats = final ? { ...def.finalHit!, damage: pr.dmgScale !== FP ? fmul(def.finalHit!.damage, pr.dmgScale) : def.finalHit!.damage } : pd
+    const keep = !final && (def.pierce === true || def.boomerang !== undefined)
     for (const target of state.players) {
       if (target.id === pr.owner || outOfPlay(target) || target.invuln > 0) continue
       const ts = defs[target.charId].stats
       const tcy = target.y - (ts.height >> 1)
       if (!overlaps(pr.x, pr.y, pd.w, pd.h, target.x, tcy, ts.width, ts.height)) continue
-      hits.push({ attacker: pr.owner, move: def.move, projectile: true, facing: pr.facing, target, hb: pd, kb: knockback(target.percent, ts.weight, pd), shielded: target.status === 'shield',
+      if (keep) {
+        // Pierce / boomerang memory: once per target, per rehit window of age, or per boomerang leg.
+        const leg = def.boomerang ? (pr.age > def.boomerang.outFrames ? 1 : 0) : def.rehit ? Math.floor(pr.age / def.rehit) : 0
+        const key = hitKey(target.id, leg)
+        if (pr.hits.includes(key)) continue
+        pr.hits.push(key)
+      }
+      hits.push({ attacker: pr.owner, move: def.move, projectile: true, facing: pr.facing, target, hb, kb: knockback(target.percent, ts.weight, hb), shielded: target.status === 'shield',
         ex: overlapCentre(pr.x, pd.w, target.x, ts.width), ey: overlapCentre(pr.y, pd.h, tcy, ts.height), bx: pr.x, by: pr.y })
-      spent.add(i)
+      if (!keep) spent.add(i)
     }
+    if (final) spent.add(i)
   })
+  // Counters (MoveDef.counter): a melee hit on a countering player, from in front, inside the window,
+  // turns into a hit by the counterer on the attacker.
+  for (const h of hits) {
+    const t = h.target
+    const c = !h.projectile && !h.shielded && t.status === 'attack' && t.moveId !== null ? defs[t.charId].moves[t.moveId]?.counter : undefined
+    if (!c || t.statusFrame < c.from || t.statusFrame > c.to) continue
+    const a = state.players[h.attacker]
+    if (Math.sign(a.x - t.x) !== t.facing) continue
+    const hb: HitStats = { damage: Math.max(c.min, Math.floor((h.hb.damage * c.mul) / FP)), baseKb: c.baseKb, kbGrowth: c.kbGrowth, angle: c.angle, hitstun: c.hitstun }
+    Object.assign(h, { attacker: t.id, move: t.moveId, facing: t.facing, target: a, hb, kb: knockback(a.percent, defs[a.charId].stats.weight, hb), bury: undefined, counter: c })
+  }
   // lastHit reports one of this frame's unshielded hits, chosen independently of player order:
   // highest target id, then highest attacker id, then projectile hits (in array order) over melee.
   let lastRank = -1
   // Events are emitted in an order independent of player order: by target, then attacker, melee
   // before projectiles (in array order).
   const evs = hits.map(h => ({ rank: h.target.id * 32 + h.attacker * 2 + (h.projectile ? 1 : 0),
-    e: { kind: h.shielded ? 'shield' as const : 'hit' as const, x: h.ex, y: h.ey, attacker: h.attacker, target: h.target.id, damage: h.hb.damage, angle: h.hb.pull ? 0 : worldAngle(h.hb.angle, h.facing) } }))
+    e: { kind: h.counter ? 'counter' as const : h.shielded ? 'shield' as const : 'hit' as const, x: h.ex, y: h.ey, attacker: h.attacker, target: h.target.id, damage: h.hb.damage, angle: h.hb.pull ? 0 : worldAngle(h.hb.angle, h.facing) } }))
   evs.sort((a, b) => a.rank - b.rank)
   for (const { e } of evs) state.events.push(e)
-  for (const { attacker, move, projectile, facing, target, hb, kb, shielded, bx, by } of hits) {
+  const broke = new Set<number>() // targets whose armor broke this frame (the dizzy survives later hits)
+  const hatDrops: PlayerState[] = []
+  for (const { attacker, move, projectile, smash, facing, target, hb, kb, shielded, bx, by, bury, counter } of hits) {
     // Hitlag: a melee hit (body or shield) freezes attacker and target; a projectile body hit freezes
     // only the target; a projectile shield hit freezes nobody (the doc's projectile shield advantage
-    // assumes no freeze). Several hits on a frame keep the largest.
-    const hl = hitlagFor(hb.damage)
+    // assumes no freeze). Several hits on a frame keep the largest. A counter freezes both `freeze` frames;
+    // a hitbox's own `hitlag` wins over the formula; smash-attack launchers (moves with chargeFrame, not
+    // their pull ticks) freeze x1.25.
+    const base = hb.hitlag ?? hitlagFor(hb.damage)
+    const hl = counter ? counter.freeze : smash && !hb.pull && hb.hitlag === undefined ? Math.min(15, Math.floor((base * 5) / 4)) : base
     if (!projectile) {
       const a = state.players[attacker]
       a.hitlag = Math.max(a.hitlag, hl)
@@ -166,43 +214,91 @@ export function resolveHits(state: GameState, defs: Record<string, CharacterDef>
       if (target.shield <= 0) breakShield(target)
       continue
     }
-    // Armor (MoveDef.armor): inside its window the hit adds damage but does not launch; once the
-    // move use has absorbed ARMOR_BREAK damage the hit launches normally, with extra hitstun.
-    const armor = target.status === 'attack' && target.moveId !== null ? defs[target.charId].moves[target.moveId]?.armor : undefined
-    const armored = armor !== undefined && armor.from <= target.statusFrame && target.statusFrame <= armor.to
-    if (armored) target.armorDmg += hb.damage
-    const broke = armored && target.armorDmg >= ARMOR_BREAK
+    // Any unshielded hit: armor regen waits, locks let go, a held item drops, a flying hat drops.
+    target.armorWait = 0
+    freeLock(state, target)
+    dropItem(state, target)
+    if (target.hatOff === 1) hatDrops.push(target)
     target.percent += hb.damage
     const rank = target.id * 32 + attacker * 2 + (projectile ? 1 : 0)
     if (rank >= lastRank) { lastRank = rank; state.lastHit = { attacker, move, target: target.id, damage: hb.damage } }
-    if (armored && !broke) continue
+    if (counter?.move) startMove(state.players[attacker], counter.move, NEUTRAL, defs[state.players[attacker].charId])
+    // Armor (MoveDef.armor windows on the CharStats.armor pool): inside a window the damage comes out
+    // of the pool and the hit does not launch; the hit that empties the pool launches with breakStun.
+    const pool = defs[target.charId].stats.armor
+    const win = target.status === 'attack' && target.moveId !== null ? defs[target.charId].moves[target.moveId]?.armor : undefined
+    let extra = 0
+    if (pool && win && target.armorHp > 0 && win.from <= target.statusFrame && target.statusFrame <= win.to) {
+      target.armorHp -= hb.damage
+      if (target.armorHp > 0) continue
+      target.armorHp = 0
+      extra = pool.breakStun
+      broke.add(target.id)
+      state.events.push({ kind: 'armorBreak', x: target.x, y: target.y - (defs[target.charId].stats.height >> 1), attacker, target: target.id, damage: hb.damage, angle: 0 })
+    }
+    if (bury !== undefined && target.grounded && target.status !== 'buried') {
+      // Bury: planted where it stands for `bury` frames (tickTimers frees it), no launch.
+      interrupt(target)
+      target.status = 'buried'
+      target.buried = bury
+      target.vx = 0
+      target.vy = 0
+      target.hitstun = 0
+      continue
+    }
     if (hb.pull) {
-      // Pull: velocity toward the hitbox centre (a quarter of the gap per frame, capped), base hitstun.
+      // Pull: velocity toward the hitbox centre (a quarter of the gap per frame, capped) plus the
+      // attacker's velocity, base hitstun.
+      // A melee pull also carries the attacker's own velocity, so a moving (e.g. falling) multi-hit keeps its target.
       const clamp = (v: number) => Math.max(-PULL_MAX, Math.min(PULL_MAX, v)) + 0
-      target.vx = clamp((bx - target.x) >> 2)
-      target.vy = clamp((by - (target.y - (defs[target.charId].stats.height >> 1))) >> 2)
+      const carrier = projectile ? undefined : state.players[attacker]
+      target.vx = clamp((bx - target.x) >> 2) + (carrier?.vx ?? 0) + 0
+      target.vy = clamp((by - (target.y - (defs[target.charId].stats.height >> 1))) >> 2) + (carrier?.vy ?? 0) + 0
       if (target.vy < 0) { target.grounded = false; target.onPlatform = -1 }
       target.stallLeft = 0 // a hit ends an air stall
       target.hitstun = hb.hitstun
-      target.status = 'hitstun'
-      target.statusFrame = 0
-      target.moveId = null
-      target.hitIds = []
+      interrupt(target)
       continue
     }
-    target.vx = facing * fmul(kb, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
-    target.vy = -fmul(kb, sinFP(hb.angle)) + 0
-    // Launching must leave the ground, or physics would glue the target back to the platform.
-    target.grounded = false
-    target.onPlatform = -1
-    target.stallLeft = 0 // a hit ends an air stall, so it cannot cancel the launch
-    target.hitstun = hitstunFor(hb, kb) + (broke ? ARMOR_BREAK_STUN : 0)
-    target.status = 'hitstun'
-    target.statusFrame = 0
-    target.moveId = null // a hit interrupts the target's own move
-    target.hitIds = []
+    const before = target.hitstun
+    const stick = inputs[target.id]
+    launch(target, stick ? diAngle(hb, facing, stick) : hb, kb, facing, extra)
+    if (broke.has(target.id)) target.hitstun = Math.max(before, target.hitstun)
   }
-  if (spent.size > 0) state.projectiles = state.projectiles.filter((_, i) => !spent.has(i))
+  if (spent.size > 0) {
+    // onContact: a spent projectile is replaced by its child where it was.
+    const born = [...spent].map(i => state.projectiles[i]).flatMap(pr => {
+      const oc = projectileDef(state, pr, defs).onContact
+      return oc ? [spawnChild(pr, oc.spawn, defs)] : []
+    })
+    state.projectiles = state.projectiles.filter((_, i) => !spent.has(i)).concat(born)
+  }
+  for (const p of hatDrops) {
+    const hat = hatOf(state, p, defs)
+    if (hat) dropHat(state, hat)
+  }
+}
+
+// A hit interrupts the target's own move (and ends a bury).
+function interrupt(t: PlayerState): void {
+  t.status = 'hitstun'
+  t.statusFrame = 0
+  t.moveId = null
+  t.hitIds = []
+  t.buried = 0
+}
+
+// Launches target at speed kb x LAUNCH_MUL along hb.angle (mirrored by facing) with hitstunFor(kb) + extraStun frames.
+export function launch(target: PlayerState, hb: HitStats, kb: number, facing: 1 | -1, extraStun = 0): void {
+  const speed = fmul(kb, LAUNCH_MUL)
+  target.vx = facing * fmul(speed, cosFP(hb.angle)) + 0 // + 0 normalises -0 (JSON round trip)
+  target.vy = -fmul(speed, sinFP(hb.angle)) + 0
+  // Launching must leave the ground, or physics would glue the target back to the platform.
+  target.grounded = false
+  target.onPlatform = -1
+  target.stallLeft = 0 // a hit ends an air stall, so it cannot cancel the launch
+  target.hitstun = hitstunFor(hb, kb) + extraStun
+  interrupt(target)
 }
 
 // Reflectors (MoveDef.reflect), before hit detection: each projectile (array order) meeting the
@@ -218,7 +314,10 @@ export function reflectProjectiles(state: GameState, defs: Record<string, Charac
       const r = def.moves[p.moveId]?.reflect
       if (!r || p.statusFrame < r.from || p.statusFrame > r.to) continue
       if (!overlaps(p.x + p.facing * r.x, p.y - (def.stats.height >> 1) + r.y, r.w, r.h, pr.x, pr.y, pd.w, pd.h)) continue
+      // A reflected hat is knocked to the floor (it stays its owner's to pick up) instead of flying back
+      // as someone else's boomerang.
       state.events.push({ kind: 'reflect', x: pr.x, y: pr.y, attacker: p.id, target: pr.owner, damage: 0, angle: 0 })
+      if (projectileDef(state, pr, defs).boomerang) { dropHat(state, pr); break }
       pr.owner = p.id
       pr.facing = p.facing
       pr.vx = p.facing * fmul(Math.abs(pr.vx), r.speedMul) + 0
@@ -226,6 +325,21 @@ export function reflectProjectiles(state: GameState, defs: Record<string, Charac
       pr.reflected++
       break
     }
+  }
+}
+
+// Resource timers (step calls this every frame for every player not dead, even while respawning or
+// frozen): the token budget's rolling refresh (and the cooldown that ends with it) and armor regen.
+export function tickResources(p: PlayerState, def: CharacterDef): void {
+  const tk = def.stats.tokens
+  if (tk) {
+    if (p.tokenCooldown > 0) p.tokenCooldown--
+    if (--p.tokenRefresh <= 0) { p.tokens = tk.max; p.tokenCooldown = 0; p.tokenRefresh = tk.refresh } // rolling refresh
+  }
+  const ar = def.stats.armor
+  if (ar) {
+    if (p.armorWait < ar.regenDelay) p.armorWait++
+    if (p.armorWait >= ar.regenDelay) p.armorHp = Math.min(ar.max, p.armorHp + ar.regenRate)
   }
 }
 
@@ -240,6 +354,10 @@ export function tickTimers(p: PlayerState, shieldHit = false): void {
       p.status = p.grounded ? 'idle' : 'fall'
       p.statusFrame = 0
     }
+  }
+  if (p.buried > 0) {
+    p.buried--
+    if (p.buried === 0 && p.status === 'buried') { p.status = 'idle'; p.statusFrame = 0 }
   }
   if (p.invuln > 0) p.invuln--
   if (p.ledgeCooldown > 0) p.ledgeCooldown--
@@ -266,6 +384,9 @@ export function checkKOs(state: GameState, stage: Stage): void {
     if (outOfPlay(p) || !outsideBlast(p, stage)) continue
     state.events.push({ kind: 'ko', x: p.x, y: p.y, attacker: -1, target: p.id, damage: 0, angle: 0 })
     state.projectiles = state.projectiles.filter(pr => pr.owner !== p.id)
+    freeLock(state, p)
+    koItems(state, p) // held item gone, hat back
+    p.buried = 0
     if (!state.training) p.stocks-- // training: KOs are free
     p.percent = 0
     p.vx = 0
@@ -281,6 +402,7 @@ export function checkKOs(state: GameState, stage: Stage): void {
     p.airStallUsed = 0
     p.stallLeft = 0
     p.storedCharge = 0
+    p.bufIn = null; p.bufPrev = null; p.bufAge = 0
     p.statusFrame = 0
     p.grounded = false
     p.onPlatform = -1

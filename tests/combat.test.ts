@@ -2,7 +2,8 @@ import { expect, test } from 'vitest'
 import { CHARACTERS } from '../src/characters'
 import type { HitboxDef } from '../src/characters/types'
 import { checkKOs, hitKey, knockback, RESPAWN_FRAMES, RESPAWN_INVULN, resolveHits, tickTimers } from '../src/sim/combat'
-import { toFixed } from '../src/sim/fixed'
+import { fmul, toFixed } from '../src/sim/fixed'
+import { LAUNCH_MUL } from '../src/sim/physics'
 import { advanceMove, startMove } from '../src/sim/moves'
 import { MAIN_STAGE } from '../src/sim/stage'
 import { checksum, cloneState, createGame } from '../src/sim/state'
@@ -57,7 +58,7 @@ test('hit applies damage, hitstun and velocity away from attacker', () => {
   t.percent = 40
   jabActive(a)
   resolveHits(g, CHARACTERS)
-  const kb = knockback(40, def.stats.weight, jabBox)
+  const kb = fmul(knockback(40, def.stats.weight, jabBox), LAUNCH_MUL) // launch speed
   expect(t.percent).toBe(40 + jabBox.damage)
   expect(t.status).toBe('hitstun'); expect(t.statusFrame).toBe(0)
   expect(t.hitstun).toBeGreaterThanOrEqual(jabBox.hitstun)
@@ -184,8 +185,8 @@ test('same-frame mutual hit: both take damage (order-independent result)', () =>
   expect(p1.percent).toBe(jabBox.damage)
   expect(p0.status).toBe('hitstun'); expect(p1.status).toBe('hitstun')
   // Knockback uses each target's percent from before this frame's damage.
-  const kb0 = knockback(50, def.stats.weight, jabBox)
-  const kb1 = knockback(0, def.stats.weight, jabBox)
+  const kb0 = fmul(knockback(50, def.stats.weight, jabBox), LAUNCH_MUL)
+  const kb1 = fmul(knockback(0, def.stats.weight, jabBox), LAUNCH_MUL)
   expect(p0.vx).toBe(-Math.floor(kb0 * 222 / 256))
   expect(p1.vx).toBe(Math.floor(kb1 * 222 / 256))
   // Same result with the player array in the opposite order.
@@ -205,7 +206,7 @@ test('two attackers hitting one target on the same frame both deal damage from p
   resolveHits(g, CHARACTERS)
   expect(t.percent).toBe(10 + 2 * jabBox.damage)
   // Later attacker index applies last: b (facing left) sends t left.
-  expect(t.vx).toBe(-Math.floor(knockback(10, def.stats.weight, jabBox) * 222 / 256))
+  expect(t.vx).toBe(-Math.floor(fmul(knockback(10, def.stats.weight, jabBox), LAUNCH_MUL) * 222 / 256))
 })
 
 test('tickTimers: hitstun counts down and returns to idle (grounded) or fall (airborne)', () => {

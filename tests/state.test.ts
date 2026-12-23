@@ -3,7 +3,7 @@ import { MAIN_STAGE } from '../src/sim/stage'
 import { CHARACTERS } from '../src/characters'
 import { checksum, cloneState, createGame } from '../src/sim/state'
 import { spawnProjectiles, stepProjectiles } from '../src/sim/projectiles'
-import { BTN, NEUTRAL, type Projectile } from '../src/sim/types'
+import { BTN, NEUTRAL, type Item, type Projectile } from '../src/sim/types'
 
 test('createGame places N players at distinct spawns with given stocks', () => { const g = createGame(['tester','tester','tester'], 3, 1); expect(g.players).toHaveLength(3); expect(new Set(g.players.map(p => p.x)).size).toBe(3); expect(g.players.every(p => p.stocks === 3 && p.percent === 0)).toBe(true) })
 test('cloneState is deep', () => { const g = createGame(['tester','tester'], 3, 1); const c = cloneState(g); c.players[0].x += 1; c.rng.s += 1; expect(g.players[0].x).not.toBe(c.players[0].x); expect(g.rng.s).not.toBe(c.rng.s) })
@@ -39,8 +39,10 @@ test('checksum output is pinned (guards against accidental hash changes)', () =>
   // re-pinned when airStallUsed and stallLeft joined the hash
   // re-pinned when storedCharge joined the hash
   // re-pinned when thrustAngle joined the hash
+  // re-pinned when armorDmg left the hash and tokens, tokenCooldown, armorHp, armorWait, hatOff, heldBy,
+  // holding, buried, item (players), hits (projectiles) and items (game) joined it
   const g = createGame(['tester','tester','tester'], 3, 42); g.players.forEach(p => { p.shield = 0 }); g.players[1].moveId = 'jab'; g.players[2].hitIds.push(0, 3); g.players[0].vx = -1234; g.winner = -1
-  expect(checksum(g)).toBe(351425541)
+  expect(checksum(g)).toBe(703714755) // re-pinned when tokenRefresh (Prem's rolling refresh) joined the hash
 })
 test('changing any player field changes the checksum', () => {
   const g = createGame(['tester','tester'], 3, 1); const base = checksum(g)
@@ -52,13 +54,24 @@ test('changing any player field changes the checksum', () => {
 })
 test('checksum covers the projectile count and every projectile field', () => {
   const g = createGame(['tester','tester'], 3, 1)
-  g.projectiles.push({ owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, power: 0, age: 0, x: 100, y: -200, vx: 300, vy: 0, facing: 1, life: 30 }); const base = checksum(g)
+  g.projectiles.push({ owner: 0, charId: 'tester', kind: 0, dmgScale: 256, reflected: 0, power: 0, age: 0, hits: [], x: 100, y: -200, vx: 300, vy: 0, facing: 1, life: 30 }); const base = checksum(g)
   for (const k of Object.keys(g.projectiles[0]) as (keyof Projectile)[]) {
-    const c = cloneState(g); const pr = c.projectiles[0] as unknown as Record<string, number>
-    pr[k] = k === 'facing' ? -pr[k] : pr[k] + 1
+    const c = cloneState(g); const pr = c.projectiles[0] as unknown as Record<string, number | number[]>
+    const v = pr[k]
+    pr[k] = Array.isArray(v) ? [...v, 9] : k === 'facing' ? -v : v + 1
     expect(checksum(c), k).not.toBe(base)
   }
   const c = cloneState(g); c.projectiles.push({ ...g.projectiles[0] }); expect(checksum(c)).not.toBe(base)
+})
+test('checksum covers the item count and every item field', () => {
+  const g = createGame(['tester','tester'], 3, 1)
+  g.items.push({ kind: 'tablet', owner: 0, x: 100, y: -200, vx: 3, vy: 4, life: 600, heldBy: -1 }); const base = checksum(g)
+  for (const k of Object.keys(g.items[0]) as (keyof Item)[]) {
+    const c = cloneState(g); const it = c.items[0] as unknown as Record<string, number | string>
+    it[k] = k === 'kind' ? 'hat' : (it[k] as number) + 1
+    expect(checksum(c), k).not.toBe(base)
+  }
+  const c = cloneState(g); c.items.push({ ...g.items[0] }); expect(checksum(c)).not.toBe(base)
 })
 test('state with live projectiles survives a JSON round trip (no -0)', () => {
   // A zero-speed, zero-offset shot fired facing left from x = 0 would hold -0 without normalising.

@@ -21,9 +21,11 @@ function inputs(seed: number, frames: number): FrameInput[][] {
   return out
 }
 
+let hits = 0 // hit events seen by play(), to show a run is not idle
 function play(s: GameState, log: FrameInput[][], from: number, to: number, sums: number[]): GameState {
   for (let i = from; i < to; i++) {
     s = step(s, log[i], i === 0 ? log[0].map(() => ({ buttons: 0, sx: 0, sy: 0 })) : log[i - 1], MAIN_STAGE)
+    hits += s.events.filter(e => e.kind === 'hit').length
     sums.push(checksum(s))
   }
   return s
@@ -33,7 +35,8 @@ const LOG = inputs(12345, 3000)
 
 test('determinism under every new rule', () => {
   const a: number[] = [], b: number[] = [], c: number[] = []
-  const sa = play(createGame(IDS, 99, 7, { training: true }), LOG, 0, 3000, a)
+  hits = 0
+  play(createGame(IDS, 99, 7, { training: true }), LOG, 0, 3000, a)
   play(createGame(IDS, 99, 7, { training: true }), LOG, 0, 3000, b)
   expect(a).toEqual(b)
   // A JSON round trip mid-match (what a rollback snapshot or a late joiner would get) continues identically.
@@ -41,7 +44,7 @@ test('determinism under every new rule', () => {
   play(JSON.parse(JSON.stringify(mid)) as GameState, LOG, 1500, 3000, c)
   expect(c).toEqual(a)
   expect(new Set(a).size).toBeGreaterThan(2000) // the match was not idle
-  expect(sa.players.some(p => p.percent > 0)).toBe(true)
+  expect(hits).toBeGreaterThan(0)
 })
 
 test('no -0 anywhere in state', () => {

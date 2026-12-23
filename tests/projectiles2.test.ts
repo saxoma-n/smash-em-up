@@ -19,7 +19,7 @@ const P: CharacterDef = synthChar('pp', {}, { projectiles: [orb, spark, packet] 
 const DEFS = defsWith(P)
 
 const pr = (kind: number, over: Partial<Projectile> = {}): Projectile =>
-  ({ owner: 0, charId: 'pp', kind, x: 0, y: f(-25), vx: 0, vy: 0, facing: 1, life: 200, dmgScale: 256, reflected: 0, power: 0, age: 0, ...over })
+  ({ owner: 0, charId: 'pp', kind, x: 0, y: f(-25), vx: 0, vy: 0, facing: 1, life: 200, dmgScale: 256, reflected: 0, power: 0, age: 0, hits: [], ...over })
 
 test('power 0 uses base stats, 256 uses full, 128 is halfway', () => {
   expect(projectileStats(orb, pr(0))).toMatchObject({ w: f(10), h: f(10), damage: 40, baseKb: f(2), kbGrowth: f(2) })

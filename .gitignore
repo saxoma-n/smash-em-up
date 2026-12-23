@@ -3,3 +3,5 @@ dist/
 .superpowers/
 .claude/worktrees/
 .claude/settings.local.json
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

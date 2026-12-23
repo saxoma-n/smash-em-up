@@ -4,7 +4,7 @@ import { dummyInput } from '../src/app/mode'
 import { MOVE_IDS } from '../src/characters/types'
 import { KEY_LAYOUT, UI_KEYS } from '../src/input/keyboard'
 import { controlsHtml, keyLabel } from '../src/render/controls'
-import { MOVE_NAMES } from '../src/render/hud'
+import { MOVE_NAMES } from '../src/render3d/hud'
 import { BTN, NEUTRAL } from '../src/sim/types'
 import indexHtml from '../index.html?raw'
 
@@ -38,4 +38,15 @@ test('index.html has the controls footer and still loads main.ts', () => {
   const src = indexHtml
   expect(src).toContain('id="controls"')
   expect(src).toContain('/src/app/main.ts')
+})
+
+test('footer specials follow the picked character', () => {
+  expect(controlsHtml('ekansh')).toContain('reflector pulse')
+  expect(controlsHtml()).toBe(controlsHtml('ekansh'))
+  expect(controlsHtml('prem')).toContain('Token Budget')
+  expect(controlsHtml('prem')).toContain('Context Limit')
+  expect(controlsHtml('prem')).not.toContain('reflector pulse')
+  expect(controlsHtml('marco')).toContain('Carb Armor')
+  expect(controlsHtml('marco')).toContain('boomerang hat')
+  for (const id of ['ekansh', 'prem', 'marco']) for (const m of ['nspecial', 'sspecial', 'uspecial', 'dspecial']) expect(controlsHtml(id), id + m).toContain(MOVE_NAMES[m])
 })
