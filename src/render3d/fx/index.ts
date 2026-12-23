@@ -4,8 +4,10 @@ import type { Renderer3D } from '../renderer'
 import type { View3D } from '../view'
 import { createKoPillar } from './ko'
 import { createLaunch } from './launch'
+import { createMarcoFx } from './marco'
 import { FxLedger, type RenderState } from './ledger'
 import { createMoveFx } from './moves'
+import { createPremFx } from './prem'
 import { createProjectiles } from './projectiles'
 import { createShield } from './shield'
 import { createSparks } from './sparks'
@@ -13,7 +15,7 @@ import { createSparks } from './sparks'
 // Every effect, fed by one FxLedger: each new event (and each tick's, when batched) goes to the event views once.
 export function createFx(r: Pick<Renderer3D, 'fx' | 'shake'>, stage: Stage): View3D {
   const ledger = new FxLedger()
-  const evViews = [createSparks(r), createKoPillar(r, stage), createLaunch(r, stage, ledger)]
+  const evViews = [createSparks(r), createKoPillar(r, stage), createLaunch(r, stage, ledger), createPremFx(r, ledger), createMarcoFx(r, ledger)]
   const moveFx = createMoveFx(r, ledger), projectiles = createProjectiles(r, ledger), shield = createShield(r)
   const all = [...evViews, moveFx, projectiles, shield]
   return {

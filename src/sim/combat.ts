@@ -314,7 +314,10 @@ export function reflectProjectiles(state: GameState, defs: Record<string, Charac
       const r = def.moves[p.moveId]?.reflect
       if (!r || p.statusFrame < r.from || p.statusFrame > r.to) continue
       if (!overlaps(p.x + p.facing * r.x, p.y - (def.stats.height >> 1) + r.y, r.w, r.h, pr.x, pr.y, pd.w, pd.h)) continue
+      // A reflected hat is knocked to the floor (it stays its owner's to pick up) instead of flying back
+      // as someone else's boomerang.
       state.events.push({ kind: 'reflect', x: pr.x, y: pr.y, attacker: p.id, target: pr.owner, damage: 0, angle: 0 })
+      if (projectileDef(state, pr, defs).boomerang) { dropHat(state, pr); break }
       pr.owner = p.id
       pr.facing = p.facing
       pr.vx = p.facing * fmul(Math.abs(pr.vx), r.speedMul) + 0

@@ -24,7 +24,7 @@ const SPECIALS: Record<string, (row: Row, n: Record<string, string>, k: Keys) =>
   ],
   prem: (row, n, { L, R, U, D, S, SH }) => [
     row('Token Budget', `smashes, flicked aerials and specials spend tokens; at 0 the Context Limit locks specials and smashes turn plastic`),
-    row(n.nspecial, `${S} to charge four stages (token, paragraph, context orb, full output), release to fire; ${SH} or jump keeps the charge`),
+    row(n.nspecial, `${S} to charge four stages (token, paragraph, context orb, full output), ${S} again to fire; ${SH} or jump keeps the charge`),
     row(n.sspecial, `hold ${L} or ${R}, then ${S}: error icon that bursts into a tall pillar`),
     row(n.uspecial, `${U} + ${S}: two downward pulses lift you; helpless after`),
     row(n.dspecial, `${D} + ${S}: grab an opponent in front and drain their health into yours`),

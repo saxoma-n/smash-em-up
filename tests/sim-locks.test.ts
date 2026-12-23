@@ -155,12 +155,12 @@ test('captureProjectiles: an opponent projectile in the box is re-fired by stick
 
 test("captureProjectiles: the holder's own projectile is captured too, once (Marco's meatball)", () => {
   const g = grab('nspecial', 200, ['lk', 'shooter'])
-  g.projectiles.push({ owner: 0, charId: 'shooter', kind: 0, x: f(30), y: f(-24), vx: f(2), vy: 0, facing: 1, life: 30, dmgScale: 256, reflected: 0, power: 0, age: 1, hits: [] })
+  g.projectiles.push({ owner: 0, charId: 'shooter', kind: 0, x: f(30), y: f(-24), vx: f(2), vy: 0, facing: 1, life: 30, dmgScale: 256, reflected: 0, power: 0, age: 40, hits: [] }) // an older shot: the one a move just fired is not capturable
   const ss = runFrames(g, DEFS, 8, i => (i === 0 ? btn(BTN.UP) : NEUTRAL))
   const s = ss.find(x => x.projectiles[0]?.reflected === 1)!
   expect(s).toBeDefined()
   expect(s.projectiles[0].owner).toBe(0)
   expect(s.projectiles[0].dmgScale).toBe(384)
-  expect(s.projectiles[0].vy).toBeLessThan(0) // up: 85 degrees
+  expect(s.projectiles[0].vy).toBeLessThan(0) // up: 90 degrees for a projectile
   expect(ss[7].projectiles[0].dmgScale).toBe(384) // not re-captured every frame it stays in the box
 })

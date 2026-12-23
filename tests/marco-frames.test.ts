@@ -162,16 +162,22 @@ test('vacuum: holding SPECIAL opens the suction on frame 45, catches a foe in fr
   expect(lk.x - lk.w / 2).toBeGreaterThanOrEqual(0)
 })
 
-test('vacuum: held SPECIAL sucks the meatball back in and re-fires it by stick, once', () => {
+test('vacuum: held SPECIAL sucks an earlier meatball back in and re-fires it by stick, once (not the one it just fired)', () => {
   const g = idle(); g.players[1].x = f(-300)
+  const m = g.players[0]
+  const kind = M.moves.nspecial.spawn!.kind
+  // An earlier meatball, 40 frames old, sitting in front of the nozzle.
+  g.projectiles.push({ owner: 0, charId: 'marco', kind, x: m.x + m.facing * f(50), y: m.y - f(28), vx: 0, vy: 0, facing: m.facing, life: 60, dmgScale: 256, reflected: 0, power: 0, age: 40, hits: [] })
   const ss = run(g, 80, i => btn(BTN.SPECIAL | (i > 40 ? BTN.UP : 0)))
-  const k = ss.findIndex(s => s.projectiles[0]?.reflected === 1)
+  const old = (s: (typeof ss)[0]) => s.projectiles.find(p => p.age >= 40 + 1 && p.reflected === 1)
+  const k = ss.findIndex(s => old(s) !== undefined)
   expect(k + 1).toBeGreaterThanOrEqual(45)
-  const pr = ss[k].projectiles[0]
+  const pr = old(ss[k])!
   expect(pr.owner).toBe(0)
-  expect(pr.vy).toBeLessThan(0) // up held: 85 degrees
+  expect(pr.vy).toBeLessThan(0) // up held: 90 degrees
   expect(pr.dmgScale).toBe(384)
-  expect(ss[79].projectiles[0].reflected).toBe(1)
+  // The meatball this nspecial fired itself is never captured.
+  expect(ss.every(s => s.projectiles.every(p => p.age >= 40 || p.reflected === 0))).toBe(true)
 })
 
 test('hat: spawns on frame 26, reaches ~400 px, returns and is caught with a 6-frame catch', () => {

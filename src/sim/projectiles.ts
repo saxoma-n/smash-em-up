@@ -148,7 +148,8 @@ export function stepProjectiles(state: GameState, defs: Record<string, Character
     pr.y += pr.vy
     const hold = owner.status === 'attack' && owner.moveId !== null ? odef.moves[owner.moveId]?.hold : undefined
     // Sustained only on frames the owner actually holds the move (holdFrames counts those).
-    if (!(pd.sustain && hold && owner.statusFrame === hold.frame && owner.holdFrames > 0)) pr.life--
+    // Only a move that fires this projectile sustains it (not a reflector who now owns it and holds another move).
+    if (!(pd.sustain && hold && owner.charId === pr.charId && odef.moves[owner.moveId!]?.spawn?.kind === pr.kind && owner.statusFrame === hold.frame && owner.holdFrames > 0)) pr.life--
     pr.age++
     if (pd.floor && pr.vy >= 0) {
       const top = floorCrossed(stage, pr.x, bottom, pr.y + half)
