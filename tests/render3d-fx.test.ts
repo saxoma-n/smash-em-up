@@ -298,3 +298,19 @@ test('projectileLook names each Prem and Marco shot and the thrown tablet', () =
   expect(projectileLook(E, E.moves.nspecialFire.spawn!.kind)).toBe('codeBall')
   expect(projectileLook(E, E.moves.fair.spawn!.kind)).toBe('arrow')
 })
+
+test('Prem: the rapid jab shows twin text streams in front; the release pulse bursts, then fades', () => {
+  const { s, p } = fighter('prem', 'jabRapid', 2)
+  const h = P.moves.jabRapid.hitboxes[0]
+  expect(premEffects(p, P, s)).toEqual([expect.objectContaining({ kind: 'stream', x: toPx(h.x), y: -toPx(h.y), w: toPx(h.w), h: toPx(h.h), power: 0, alpha: 1 })])
+  const left = fighter('prem', 'jabRapid', 3, -1)
+  expect(premEffects(left.p, P, left.s)[0].x).toBe(-toPx(h.x))
+  const end = fighter('prem', 'jabRapidEnd', P.moves.jabRapidEnd.startup)
+  expect(premEffects(end.p, P, end.s)).toEqual([expect.objectContaining({ kind: 'stream', power: 1, alpha: 1 })])
+  end.p.statusFrame += 2
+  expect(premEffects(end.p, P, end.s)[0].alpha).toBeLessThan(1)
+  end.p.statusFrame += 6
+  expect(premEffects(end.p, P, end.s)).toEqual([])
+  end.p.statusFrame = 2 // before the release pulse
+  expect(premEffects(end.p, P, end.s)).toEqual([])
+})

@@ -17,12 +17,13 @@ import type { View3DWithEvents } from './sparks'
 // - drain: tendrils to the held foe, tx/ty = the foe's body centre.
 // - fizzle: "Context Limit Reached" sputter at the stylus, alpha 1 -> 0 over its first FIZZLE frames.
 // - promptCharge: the Prompt Generation charge at the hand; power = stage (0 Token .. 3 Full Output), w = charge 0..1.
+// - stream: the rapid jab's twin text streams over its hit box; power 1 on the release pulse's frame.
 export interface PremEffect {
-  kind: 'slash' | 'pulse' | 'promptBox' | 'drain' | 'fizzle' | 'promptCharge'
+  kind: 'slash' | 'pulse' | 'promptBox' | 'drain' | 'fizzle' | 'promptCharge' | 'stream'
   x: number; y: number; w: number; h: number; alpha: number; power?: number; tx?: number; ty?: number
 }
 
-const FIZZLE = 45, SLASH_FADE = 4, PULSE_SHOW = 4
+const FIZZLE = 45, SLASH_FADE = 4, PULSE_SHOW = 4, STREAM_FADE = 6
 const FREE = ['idle', 'run', 'jump', 'fall']
 const live = (h: HitboxDef, f: number) => h.activeFrom <= f && f <= h.activeTo
 const box = (p: PlayerState, h: HitboxDef) => ({ x: p.facing * toPx(h.x) + 0, y: -toPx(h.y) + 0, w: toPx(h.w), h: toPx(h.h) })
@@ -57,6 +58,11 @@ export function premEffects(p: PlayerState, def: CharacterDef, s: GameState): Pr
       const pd = def.projectiles![sp.kind]
       out.push({ kind: 'pulse', x: p.facing * toPx(sp.x) + 0, y: -toPx(sp.y) + 0, w: toPx(pd.w), h: toPx(pd.h), alpha: 1, power: f === sp.frame ? 1 : 0 })
     }
+  } else if (p.moveId === 'jabRapid' || p.moveId === 'jabRapidEnd') {
+    // Rapid jab: twin text streams over its hit box while it loops; the release pulse bursts, then fades.
+    const h = m.hitboxes[0], since = f - h.activeFrom
+    if (p.moveId === 'jabRapid') out.push({ kind: 'stream', ...box(p, h), alpha: 1, power: 0 })
+    else if (since >= 0 && since < STREAM_FADE) out.push({ kind: 'stream', ...box(p, h), alpha: 1 - since / STREAM_FADE, power: since === 0 ? 1 : 0 })
   } else if (m.energy && m.hitboxes.length > 0 && premEnergized(p)) {
     // The live hits, or else the one that ended last, fading over SLASH_FADE frames.
     const on = m.hitboxes.filter(h => live(h, f))
@@ -91,6 +97,7 @@ export function makeTabletMesh(): { group: THREE.Group; screen: THREE.MeshStanda
 }
 
 const BLUE = '#2fb4ff', BLUE_HI = '#e8fbff', CODE = '#3dff7a', CODE_HI = '#d8ffe4', VIOLET = '#b46bff', EMBER = '#ff6a3a'
+const TEXT = '#ffb27a', TEXT_HI = '#fff1e2' // prompt text, as on his tablet's screen
 const STAGE_COLORS = ['#ffffff', '#ffd9a8', '#ff9a5a', '#7fd8ff']
 const pt = new THREE.Vector2()
 
@@ -182,6 +189,23 @@ export function createPremFx(r: { fx: THREE.Group }, ledger: FxLedger): View3DWi
             for (let i = 0; i < 8; i++) {
               const yy = top - ((t * 180 + i * e.h / 8 + hash(i) * 6) % e.h)
               bolts.add(x + (hash(i * 13) - 0.5) * e.w * 0.8, yy, (hash(i * 7) - 0.5) * 10, 3 + hash(i * 3) * 7, 2, 2, 0, hash(i + Math.floor(t * 20)) > 0.8 ? CODE_HI : CODE, 0.9)
+            }
+          } else if (e.kind === 'stream') {
+            // Two strands of prompt glyphs pouring out along the hit box, twisting around each other.
+            const dir = Math.sign(e.x) || 1, x0 = x - (dir * e.w) / 2
+            glows.add(x, y, -2, e.w * 1.2, e.h * 1.5, 1, 0, TEXT, 0.3 * e.alpha)
+            for (let k = 0; k < 2; k++) {
+              for (let i = 0; i < 9; i++) {
+                const u = (i / 9 + t * 2.5) % 1
+                const yy = y + Math.sin(u * Math.PI * 3 + k * Math.PI + t * 18) * e.h * 0.35
+                bolts.add(x0 + dir * u * e.w, yy, 5 + k, 2 + hash(i * 7 + k) * 3, 1.5, 1, 0, hash(i + k * 9 + Math.floor(t * 20)) > 0.75 ? TEXT_HI : TEXT, e.alpha * (1 - 0.5 * u))
+              }
+            }
+            if (e.power === 1 && ledger.once(s.frame, `stream:${p.id}`)) {
+              // The release pulse: glyphs blown out ahead.
+              for (let i = 0; i < 14; i++) {
+                bits.spawn({ x: x0 + dir * e.w, y: y + (hash(i + s.frame) - 0.5) * e.h, z: (hash(i * 5) - 0.5) * 12, vx: dir * (2 + hash(i * 3 + s.frame) * 4), vy: (hash(i * 11) - 0.5) * 2, drag: 0.9, life: 16, size: 2 + hash(i) * 2, c0: TEXT_HI, c1: TEXT, frame: s.frame, owner: p.id })
+              }
             }
           } else if (e.kind === 'promptBox') {
             const k = Math.min(1, 0.3 + e.alpha), w = e.w * k, h = e.h * k
